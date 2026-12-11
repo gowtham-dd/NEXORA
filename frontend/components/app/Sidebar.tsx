@@ -10,6 +10,7 @@ import {
   Bot,
   PhoneCall,
   ShieldCheck,
+  Gauge,
   ChevronsUpDown,
   CheckCircle2,
 } from "lucide-react";
@@ -25,6 +26,7 @@ const nav = [
   { href: "/app/agent", label: "Voice agent", icon: Bot, step: 4 },
   { section: "Operate" },
   { href: "/app/calls", label: "Calls", icon: PhoneCall },
+  { href: "/app/credits", label: "Credits & usage", icon: Gauge },
   { href: "/app/security", label: "Security & audit", icon: ShieldCheck },
 ] as const;
 
