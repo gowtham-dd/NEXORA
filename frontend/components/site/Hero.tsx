@@ -235,8 +235,8 @@ export function Hero() {
                 ref={canvasRef}
                 className="aspect-video w-full"
                 style={{
-                  maskImage: "radial-gradient(ellipse 82% 78% at 50% 50%, black 55%, rgba(0,0,0,0.6) 76%, transparent 97%)",
-                  WebkitMaskImage: "radial-gradient(ellipse 82% 78% at 50% 50%, black 55%, rgba(0,0,0,0.6) 76%, transparent 97%)",
+                  maskImage: "radial-gradient(ellipse 48% 46% at 50% 50%, black 48%, rgba(0,0,0,0.5) 76%, transparent 98%)",
+                  WebkitMaskImage: "radial-gradient(ellipse 48% 46% at 50% 50%, black 48%, rgba(0,0,0,0.5) 76%, transparent 98%)",
                 }}
                 aria-label="Scroll-scrubbed animation of the NEXORA flying bot interacting with your database"
               />
