@@ -1,0 +1,188 @@
+@import "tailwindcss";
+
+/* NEXORA design tokens: light theme only.
+   Warm paper + near-black ink + one signal-orange accent. No gradients. */
+:root {
+  color-scheme: light;
+  --background: #faf9f6;
+  --foreground: #1c1917;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-instrument-serif);
+
+  --color-paper: #faf9f6;
+
+  --color-ink-900: #1c1917;
+  --color-ink-700: #44403c;
+  --color-ink-500: #78716c;
+  --color-ink-300: #d6d3d1;
+
+  /* Signal orange. 600 is the button colour (passes AA with white text). */
+  --color-brand-50: #fff5ef;
+  --color-brand-100: #ffe8db;
+  --color-brand-200: #fdd0b5;
+  --color-brand-300: #fbaf85;
+  --color-brand-500: #ea5a1f;
+  --color-brand-600: #c4410c;
+  --color-brand-700: #9a330a;
+
+  /* Neutrals are warm stone, not cool slate. */
+  --color-slate-50: #fafaf9;
+  --color-slate-100: #f5f5f4;
+  --color-slate-200: #e7e5e4;
+  --color-slate-300: #d6d3d1;
+  --color-slate-400: #a8a29e;
+  --color-slate-500: #78716c;
+  --color-slate-600: #57534e;
+  --color-slate-700: #44403c;
+  --color-slate-800: #292524;
+  --color-slate-900: #1c1917;
+
+  /* One quiet secondary for voice/call elements: muted teal. */
+  --color-sky-50: #eff8f6;
+  --color-sky-100: #d7efea;
+  --color-sky-200: #b3ded5;
+  --color-sky-500: #2a8c7e;
+  --color-sky-600: #1f7266;
+  --color-sky-700: #175a51;
+
+  --color-violet-50: #f5f5f4;
+  --color-violet-100: #e7e5e4;
+  --color-violet-500: #78716c;
+  --color-violet-600: #57534e;
+  --color-violet-700: #44403c;
+
+  --shadow-soft: 0 1px 2px rgba(28, 25, 23, 0.04), 0 4px 14px -6px rgba(28, 25, 23, 0.08);
+  --shadow-lift: 0 1px 2px rgba(28, 25, 23, 0.05), 0 18px 40px -18px rgba(28, 25, 23, 0.22);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+::selection {
+  background: #ffe8db;
+  color: #1c1917;
+}
+
+.font-display {
+  font-family: var(--font-instrument-serif), Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+/* Editorial emphasis instead of gradient text */
+.accent-word {
+  font-family: var(--font-instrument-serif), Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  color: #c4410c;
+}
+
+/* Fine dot texture, used sparingly on dark bands */
+.bg-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+/* Legacy class names kept for the dashboard: now solid, no gradients */
+.bg-brand-gradient {
+  background: #1c1917;
+}
+.bg-grid {
+  background-image: radial-gradient(rgba(28, 25, 23, 0.07) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+@keyframes dash-flow {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+.flow-line {
+  stroke-dasharray: 6 6;
+  animation: dash-flow 1.2s linear infinite;
+}
+
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.float {
+  animation: float-y 6s ease-in-out infinite;
+}
+
+@keyframes pulse-ring {
+  0% { transform: scale(0.9); opacity: 0.6; }
+  100% { transform: scale(1.8); opacity: 0; }
+}
+.pulse-ring {
+  animation: pulse-ring 1.8s ease-out infinite;
+}
+
+@keyframes wave {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+.wave-bar {
+  transform-origin: center;
+  animation: wave 1.1s ease-in-out infinite;
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-up {
+  animation: fade-up 0.45s ease-out both;
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}
+.caret {
+  animation: blink 1s step-end infinite;
+}
+
+@keyframes ring {
+  0%, 100% { transform: rotate(0); }
+  10%, 30% { transform: rotate(-14deg); }
+  20%, 40% { transform: rotate(14deg); }
+  50% { transform: rotate(0); }
+}
+.ring {
+  animation: ring 1.4s ease-in-out infinite;
+  transform-origin: 50% 20%;
+}
+
+@keyframes travel {
+  from { left: 0%; opacity: 0; }
+  15% { opacity: 1; }
+  to { left: calc(100% - 7px); opacity: 1; }
+}
+.travel-dot {
+  position: absolute;
+  top: -3px;
+  height: 7px;
+  width: 7px;
+  border-radius: 9999px;
+  background: #ea5a1f;
+  animation: travel 1.1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-line, .float, .pulse-ring, .wave-bar, .fade-up, .caret, .ring, .travel-dot {
+    animation: none;
+  }
+}
