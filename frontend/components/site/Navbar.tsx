@@ -26,7 +26,7 @@ export function Navbar() {
 
   return (
     <header
-      className={`sticky top-0 z-50 transition-all ${
+      className={`fixed inset-x-0 top-0 z-50 transition-all ${
         scrolled ? "border-b border-slate-200 bg-paper/85 backdrop-blur-xl" : "bg-transparent"
       }`}
     >

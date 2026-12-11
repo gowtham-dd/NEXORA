@@ -228,36 +228,29 @@ export function Hero() {
             </p>
           </div>
 
-          {/* RIGHT: SCROLL-SCRUBBED VIDEO FRAME CANVAS (EXACT #dcd7cd STUDIO BLEND) */}
+          {/* RIGHT: SCROLL-SCRUBBED VIDEO FRAME CANVAS (CRISP MIC & DB, FEATHERED OUTER EDGES) */}
           <div className="relative flex flex-col items-center">
             <div className="relative w-full">
               <canvas
                 ref={canvasRef}
                 className="aspect-video w-full"
                 style={{
-                  maskImage: "radial-gradient(ellipse 48% 46% at 50% 50%, black 48%, rgba(0,0,0,0.5) 76%, transparent 98%)",
-                  WebkitMaskImage: "radial-gradient(ellipse 48% 46% at 50% 50%, black 48%, rgba(0,0,0,0.5) 76%, transparent 98%)",
+                  maskImage:
+                    "linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%), linear-gradient(to bottom, transparent 0%, black 8%, black 92%, transparent 100%)",
+                  maskComposite: "intersect",
+                  WebkitMaskImage:
+                    "linear-gradient(to right, transparent 0%, black 7%, black 93%, transparent 100%), linear-gradient(to bottom, transparent 0%, black 8%, black 92%, transparent 100%)",
+                  WebkitMaskComposite: "source-in",
                 }}
                 aria-label="Scroll-scrubbed animation of the NEXORA flying bot interacting with your database"
               />
             </div>
 
-            <div className="mt-3 flex items-center gap-3">
-              <p
-                className="hidden items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.18em] text-ink-500 transition-opacity duration-500 lg:flex"
-                style={{ opacity: progress > 0.12 ? 0 : 1 }}
-              >
-                <span className="relative block h-5 w-3 rounded-full border border-ink-300">
-                  <span className="scroll-cue absolute left-1/2 top-1 h-1.5 w-0.5 -translate-x-1/2 rounded-full bg-brand-600" />
-                </span>
-                scroll to scrub animation
-              </p>
-              {loadedCount < FRAME_COUNT && (
-                <span className="font-mono text-[10px] text-ink-400">
-                  loading frames {Math.round((loadedCount / FRAME_COUNT) * 100)}%
-                </span>
-              )}
-            </div>
+            {loadedCount < FRAME_COUNT && (
+              <span className="mt-2 font-mono text-[10px] text-ink-500">
+                loading frames {Math.round((loadedCount / FRAME_COUNT) * 100)}%
+              </span>
+            )}
           </div>
         </div>
       </div>
