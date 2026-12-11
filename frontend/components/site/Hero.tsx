@@ -137,9 +137,21 @@ export function Hero() {
   };
 
   return (
-    <section ref={track} className="relative border-b border-slate-200 bg-paper lg:h-[320vh]">
+    <section
+      ref={track}
+      className="relative border-b border-slate-200 lg:h-[320vh]"
+      style={{
+        background: "linear-gradient(180deg, #dcd7cd 0%, #dcd7cd 84%, #faf9f6 100%)",
+      }}
+    >
       <div className="relative overflow-hidden lg:sticky lg:top-0 lg:h-screen">
-        <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid opacity-70" />
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-0"
+          style={{
+            background: "radial-gradient(ellipse 65% 60% at 68% 50%, #e1dcd2 0%, #dcd7cd 60%, transparent 100%)",
+          }}
+        />
 
         <div className="relative mx-auto grid h-full max-w-7xl items-center gap-8 px-6 pb-10 pt-20 lg:grid-cols-[0.86fr_1.14fr] lg:pt-14">
           {/* LEFT: WARM PAPER EDITORIAL COPY + SCROLL RAIL */}
@@ -216,16 +228,15 @@ export function Hero() {
             </p>
           </div>
 
-          {/* RIGHT: SCROLL-SCRUBBED VIDEO FRAME CANVAS (SEAMLESSLY BLENDED) */}
+          {/* RIGHT: SCROLL-SCRUBBED VIDEO FRAME CANVAS (EXACT #dcd7cd STUDIO BLEND) */}
           <div className="relative flex flex-col items-center">
             <div className="relative w-full">
               <canvas
                 ref={canvasRef}
-                className="aspect-video w-full mix-blend-multiply"
+                className="aspect-video w-full"
                 style={{
-                  filter: "brightness(1.08) contrast(1.05)",
-                  maskImage: "radial-gradient(ellipse 80% 74% at 50% 50%, black 46%, rgba(0,0,0,0.55) 70%, transparent 94%)",
-                  WebkitMaskImage: "radial-gradient(ellipse 80% 74% at 50% 50%, black 46%, rgba(0,0,0,0.55) 70%, transparent 94%)",
+                  maskImage: "radial-gradient(ellipse 82% 78% at 50% 50%, black 55%, rgba(0,0,0,0.6) 76%, transparent 97%)",
+                  WebkitMaskImage: "radial-gradient(ellipse 82% 78% at 50% 50%, black 55%, rgba(0,0,0,0.6) 76%, transparent 97%)",
                 }}
                 aria-label="Scroll-scrubbed animation of the NEXORA flying bot interacting with your database"
               />
