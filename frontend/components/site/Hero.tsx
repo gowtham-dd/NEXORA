@@ -156,11 +156,6 @@ export function Hero() {
         <div className="relative mx-auto grid h-full max-w-7xl items-center gap-8 px-6 pb-8 pt-24 lg:grid-cols-[0.86fr_1.14fr] lg:pt-20">
           {/* LEFT: WARM PAPER EDITORIAL COPY + SCROLL RAIL */}
           <div className="relative z-10 space-y-6">
-            <p className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-ink-700 shadow-soft">
-              <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
-              Database-to-Voice Agent Compiler
-            </p>
-
             <h1 className="text-[40px] font-semibold leading-[1.03] tracking-[-0.035em] text-ink-900 sm:text-[52px] xl:text-[58px]">
               Your database,
               <br />
