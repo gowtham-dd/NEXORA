@@ -9,7 +9,7 @@ const problems = [
 
 export function Problem() {
   return (
-    <section className="border-y border-slate-200 bg-white py-24">
+    <section className="border-y border-ink-900/10 bg-[#dcd7cd] py-24">
       <div className="mx-auto max-w-7xl px-6">
         <div className="grid gap-12 lg:grid-cols-[1fr_1.6fr]">
           <SectionHeading

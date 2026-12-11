@@ -139,10 +139,7 @@ export function Hero() {
   return (
     <section
       ref={track}
-      className="relative border-b border-slate-200 lg:h-[320vh]"
-      style={{
-        background: "linear-gradient(180deg, #dcd7cd 0%, #dcd7cd 84%, #faf9f6 100%)",
-      }}
+      className="relative border-b border-ink-900/10 bg-[#dcd7cd] lg:h-[320vh]"
     >
       <div className="relative overflow-hidden lg:sticky lg:top-0 lg:h-screen">
         <div

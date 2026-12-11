@@ -7,59 +7,130 @@ import { progress, typed, useElapsed } from "./useElapsed";
 const STAGE_SECONDS = 8;
 
 const STAGES = [
-  { icon: PlugZap, name: "Connect", line: "A read-only user, checked before we store anything." },
-  { icon: ScanSearch, name: "Discover", line: "Tables, links and meanings, learned from real values." },
-  { icon: ShieldCheck, name: "Generate & verify", line: "Tools written as specs, tested against your data." },
-  { icon: PhoneCall, name: "Deploy", line: "One blueprint, one phone number, live in minutes." },
-  { icon: Activity, name: "Operate", line: "Every query logged. Schema changes caught early." },
+  {
+    icon: PlugZap,
+    name: "Connect",
+    line: "A read-only user, checked before we store anything.",
+    metrics: ["184 ms handshake", "0 write permissions", "Fernet encrypted"],
+  },
+  {
+    icon: ScanSearch,
+    name: "Discover",
+    line: "Tables, links and meanings, learned from real values.",
+    metrics: ["Value-overlap links", "PII masked pre-LLM", "Ambiguity flagged"],
+  },
+  {
+    icon: ShieldCheck,
+    name: "Generate & verify",
+    line: "Tools written as specs, tested against your data.",
+    metrics: ["sqlglot AST check", "Mandatory LIMIT", "Human approval"],
+  },
+  {
+    icon: PhoneCall,
+    name: "Deploy",
+    line: "One blueprint, one phone number, live in minutes.",
+    metrics: ["Versioned blueprint", "Twilio Media Stream", "Caller verification"],
+  },
+  {
+    icon: Activity,
+    name: "Operate",
+    line: "Every query logged. Schema changes caught early.",
+    metrics: ["15m drift loop", "Full audit trail", "Instant kill switch"],
+  },
 ];
 
 export function StageExplorer() {
   const [ref, t] = useElapsed<HTMLDivElement>();
-  // null = auto-advance through the stages; a number = the stage the visitor picked.
   const [picked, setPicked] = useState<{ stage: number; at: number } | null>(null);
 
   const auto = picked === null;
   const active = auto ? Math.floor(t / STAGE_SECONDS) % STAGES.length : picked.stage;
   const local = auto ? t % STAGE_SECONDS : t - picked.at;
   const pick = (i: number) => setPicked({ stage: i, at: t });
+  const cur = STAGES[active];
+  const CurIcon = cur.icon;
 
   return (
-    <div ref={ref} className="grid gap-6 lg:grid-cols-[340px_1fr]">
-      <ol className="space-y-2">
+    <div ref={ref} className="space-y-6">
+      {/* HORIZONTAL 5-NODE PIPELINE STEPPER */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {STAGES.map((s, i) => {
           const on = i === active;
+          const Icon = s.icon;
           return (
-            <li key={s.name}>
-              <button
-                onClick={() => pick(i)}
-                className={`w-full rounded-2xl border p-4 text-left transition ${
-                  on ? "border-ink-900 bg-white shadow-soft" : "border-transparent hover:border-slate-200 hover:bg-white/60"
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <span className={`font-mono text-xs ${on ? "text-brand-600" : "text-ink-500"}`}>{String(i + 1).padStart(2, "0")}</span>
-                  <s.icon className={`h-[18px] w-[18px] ${on ? "text-ink-900" : "text-ink-500"}`} />
-                  <span className={`font-semibold ${on ? "text-ink-900" : "text-ink-700"}`}>{s.name}</span>
+            <button
+              key={s.name}
+              type="button"
+              onClick={() => pick(i)}
+              className={`relative flex flex-col justify-between rounded-2xl border p-4 text-left transition ${
+                on
+                  ? "border-ink-900 bg-white shadow-lift"
+                  : "border-ink-900/10 bg-white/60 hover:border-ink-900/30 hover:bg-white"
+              }`}
+            >
+              {i < STAGES.length - 1 && (
+                <span className="pointer-events-none hidden lg:block absolute -right-3 top-1/2 z-10 h-0.5 w-3 -translate-y-1/2 bg-ink-900/20" />
+              )}
+              <div className="flex items-center justify-between">
+                <span
+                  className={`grid h-8 w-8 place-items-center rounded-xl ${
+                    on ? "bg-brand-600 text-white" : "bg-slate-100 text-ink-600"
+                  }`}
+                >
+                  <Icon className="h-4 w-4" />
+                </span>
+                <span className={`font-mono text-xs font-semibold ${on ? "text-brand-600" : "text-ink-400"}`}>
+                  0{i + 1}
+                </span>
+              </div>
+              <div className="mt-3">
+                <p className={`text-sm font-semibold ${on ? "text-ink-900" : "text-ink-700"}`}>{s.name}</p>
+                <div className="mt-2 h-1 overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className={`h-full rounded-full ${on ? "bg-brand-600" : "bg-transparent"}`}
+                    style={{ width: on ? `${auto ? progress(local, 0, STAGE_SECONDS) * 100 : 100}%` : "0%" }}
+                  />
                 </div>
-                {on && <p className="mt-2 pl-[52px] text-sm text-ink-500">{s.line}</p>}
-                {on && auto && (
-                  <div className="ml-[52px] mt-3 h-0.5 overflow-hidden rounded-full bg-slate-100">
-                    <div className="h-full bg-brand-500" style={{ width: `${progress(local, 0, STAGE_SECONDS) * 100}%` }} />
-                  </div>
-                )}
-              </button>
-            </li>
+              </div>
+            </button>
           );
         })}
-      </ol>
+      </div>
 
-      <div className="min-h-[440px] rounded-[24px] border border-slate-200 bg-white p-6 shadow-soft">
-        {active === 0 && <ConnectPanel t={local} />}
-        {active === 1 && <DiscoverPanel t={local} />}
-        {active === 2 && <VerifyPanel t={local} />}
-        {active === 3 && <DeployPanel t={local} />}
-        {active === 4 && <OperatePanel t={local} />}
+      {/* CLEAN 2-COLUMN STAGE INFOGRAPHIC CANVAS */}
+      <div className="grid gap-6 rounded-[28px] border border-ink-900/10 bg-white p-6 shadow-lift lg:grid-cols-[280px_1fr] lg:p-8">
+        <div className="flex flex-col justify-between border-b border-slate-100 pb-6 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
+          <div>
+            <span className="inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1 font-mono text-[11px] font-semibold text-brand-700">
+              <CurIcon className="h-3.5 w-3.5" />
+              STAGE 0{active + 1}
+            </span>
+            <h3 className="mt-4 text-2xl font-semibold tracking-tight text-ink-900">{cur.name}</h3>
+            <p className="mt-2 text-sm leading-relaxed text-ink-600">{cur.line}</p>
+          </div>
+
+          <div className="mt-6 space-y-2 border-t border-slate-100 pt-4">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-400">
+              Stage guarantees
+            </p>
+            {cur.metrics.map((m) => (
+              <div key={m} className="flex items-center gap-2 text-xs font-medium text-ink-800">
+                <span className="grid h-4 w-4 place-items-center rounded-full bg-emerald-50 text-emerald-600">
+                  <Check className="h-2.5 w-2.5" />
+                </span>
+                {m}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="min-h-[380px]">
+          {active === 0 && <ConnectPanel t={local} />}
+          {active === 1 && <DiscoverPanel t={local} />}
+          {active === 2 && <VerifyPanel t={local} />}
+          {active === 3 && <DeployPanel t={local} />}
+          {active === 4 && <OperatePanel t={local} />}
+        </div>
       </div>
     </div>
   );
