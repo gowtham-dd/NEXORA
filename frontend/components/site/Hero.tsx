@@ -153,7 +153,7 @@ export function Hero() {
           }}
         />
 
-        <div className="relative mx-auto grid h-full max-w-7xl items-center gap-8 px-6 pb-10 pt-20 lg:grid-cols-[0.86fr_1.14fr] lg:pt-14">
+        <div className="relative mx-auto grid h-full max-w-7xl items-center gap-8 px-6 pb-8 pt-24 lg:grid-cols-[0.86fr_1.14fr] lg:pt-20">
           {/* LEFT: WARM PAPER EDITORIAL COPY + SCROLL RAIL */}
           <div className="relative z-10 space-y-6">
             <p className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-ink-700 shadow-soft">
@@ -195,9 +195,8 @@ export function Hero() {
                     <button
                       type="button"
                       onClick={() => scrollToStage(i)}
-                      className={`relative w-full pl-5 text-left transition-opacity duration-200 ${
-                        i <= activeIdx ? "opacity-100" : "opacity-40 hover:opacity-75"
-                      }`}
+                      className={`relative w-full pl-5 text-left transition-opacity duration-200 ${i <= activeIdx ? "opacity-100" : "opacity-40 hover:opacity-75"
+                        }`}
                     >
                       <span className="absolute left-0 top-1.5 h-[calc(100%-6px)] w-px bg-slate-200">
                         <span className="block w-px bg-brand-600" style={{ height: on || i < activeIdx ? "100%" : "0%" }} />
@@ -210,9 +209,8 @@ export function Hero() {
                         <span className="font-mono text-[10px] text-ink-400">{st.tag}</span>
                       </div>
                       <p
-                        className={`overflow-hidden text-xs leading-relaxed text-ink-600 transition-[max-height,opacity] duration-300 ${
-                          on ? "max-h-12 pb-1.5 pt-0.5 opacity-100" : "max-h-0 opacity-0"
-                        }`}
+                        className={`overflow-hidden text-xs leading-relaxed text-ink-600 transition-[max-height,opacity] duration-300 ${on ? "max-h-12 pb-1.5 pt-0.5 opacity-100" : "max-h-0 opacity-0"
+                          }`}
                       >
                         {st.desc}
                       </p>
