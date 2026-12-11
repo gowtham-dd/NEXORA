@@ -22,9 +22,15 @@ SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False
 
 
 def init_db() -> None:
+    from sqlalchemy import inspect, text
     from app import models  # noqa: F401  (register tables)
 
     Base.metadata.create_all(engine)
+    # Lightweight column migration for existing local SQLite/Postgres DBs
+    cols = {c["name"] for c in inspect(engine).get_columns("tenants")}
+    if "credit_limit_usd" not in cols:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE tenants ADD COLUMN credit_limit_usd FLOAT DEFAULT 10.0"))
 
 
 def get_db() -> Iterator[Session]:
