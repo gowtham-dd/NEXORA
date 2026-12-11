@@ -27,10 +27,15 @@ def init_db() -> None:
 
     Base.metadata.create_all(engine)
     # Lightweight column migration for existing local SQLite/Postgres DBs
-    cols = {c["name"] for c in inspect(engine).get_columns("tenants")}
-    if "credit_limit_usd" not in cols:
-        with engine.begin() as conn:
-            conn.execute(text("ALTER TABLE tenants ADD COLUMN credit_limit_usd FLOAT DEFAULT 10.0"))
+    added = [
+        ("tenants", "credit_limit_usd", "FLOAT DEFAULT 10.0"),
+        ("db_connections", "read_scope", "JSON"),
+    ]
+    insp = inspect(engine)
+    for table, column, ddl in added:
+        if column not in {c["name"] for c in insp.get_columns(table)}:
+            with engine.begin() as conn:
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}"))
 
 
 def get_db() -> Iterator[Session]:

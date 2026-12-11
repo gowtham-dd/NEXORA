@@ -1,6 +1,6 @@
 """Request bodies for the API. Responses are plain dicts built in the routers."""
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, EmailStr, Field
 
@@ -30,6 +30,13 @@ class ToolPatchIn(BaseModel):
 
 
 class AgentConfigIn(BaseModel):
+    agent_name: str | None = Field(default=None, max_length=40)
+    voice: Literal["Puck", "Charon", "Kore", "Fenrir", "Aoede", "Leda", "Orus", "Zephyr"] | None = None
+    tone: Literal["warm", "formal", "brisk"] | None = None
+    business_hours: str | None = Field(default=None, max_length=120)
+    after_hours_message: str | None = Field(default=None, max_length=300)
+    max_call_minutes: int | None = Field(default=None, ge=1, le=30)
+    extra_instructions: str | None = Field(default=None, max_length=1500)
     greeting: str | None = None
     languages: list[str] | None = None
     verification: dict[str, bool] | None = None
@@ -45,3 +52,18 @@ class ChatIn(BaseModel):
     message: str = Field(min_length=1, max_length=1000)
     session_id: str | None = None
     caller_number: str | None = Field(default=None, description="Simulate caller ID for verification")
+
+
+class ReadScopeIn(BaseModel):
+    objects: list[str] = Field(min_length=1, description="Tables/collections the AI may read")
+
+
+class WriteSettingsIn(BaseModel):
+    kind: Literal["sheets", "database", "none"]
+    captures: list[Literal["order", "booking", "callback", "complaint", "request"]] | None = None
+
+
+class WriteDatabaseIn(BaseModel):
+    url: str | None = Field(default=None, min_length=8, description="Omit to keep the stored write credential")
+    table: str = Field(min_length=1, max_length=200)
+    column_map: dict[str, str] | None = None

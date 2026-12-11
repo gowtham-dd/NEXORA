@@ -13,6 +13,7 @@ import {
   Gauge,
   ChevronsUpDown,
   CheckCircle2,
+  SlidersHorizontal,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { tenant } from "@/lib/data";
@@ -24,6 +25,7 @@ const nav = [
   { href: "/app/discovery", label: "Discovery", icon: ScanSearch, step: 2 },
   { href: "/app/tools", label: "Tools", icon: Wrench, step: 3, count: 2 },
   { href: "/app/agent", label: "Voice agent", icon: Bot, step: 4 },
+  { href: "/app/settings", label: "Access & settings", icon: SlidersHorizontal },
   { section: "Operate" },
   { href: "/app/calls", label: "Calls", icon: PhoneCall },
   { href: "/app/credits", label: "Credits & usage", icon: Gauge },

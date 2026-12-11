@@ -26,7 +26,8 @@ export function useElapsed<T extends Element>(loop?: number) {
       if (!visible) return;
       if (now - last > 33) {
         last = now;
-        const s = offset + (now - start) / 1000;
+        // rAF timestamps can precede `start` by a frame; never let time go negative
+        const s = Math.max(0, offset + (now - start) / 1000);
         setT(loop ? s % loop : s);
       }
       raf = requestAnimationFrame(tick);

@@ -42,8 +42,24 @@ def tool_specs(bp: Blueprint) -> list[ToolSpec]:
     return [ToolSpec.model_validate(t) for t in (bp.agent_config or {}).get("tools", [])]
 
 
-def declarations(bp: Blueprint) -> list[dict[str, Any]]:
-    return [s.gemini_declaration() for s in tool_specs(bp)] + BUILTIN_DECLARATIONS
+def write_kinds(db: DbSession | None, tenant_id: str) -> list[str] | None:
+    """Record kinds the agent may save, or None when writing is off."""
+    if db is None:
+        return None
+    from app.writeback.service import get_target
+
+    t = get_target(db, tenant_id)
+    return None if t.kind == "none" else list(t.captures or [])
+
+
+def declarations(bp: Blueprint, db: DbSession | None = None) -> list[dict[str, Any]]:
+    out = [s.gemini_declaration() for s in tool_specs(bp)] + BUILTIN_DECLARATIONS
+    kinds = write_kinds(db, bp.tenant_id)
+    if kinds is not None:
+        from app.writeback.service import declaration
+
+        out.append(declaration(kinds))
+    return out
 
 
 def dispatch(db: DbSession, conn: Connector, bp: Blueprint, s: Session, name: str, args: dict[str, Any]) -> dict[str, Any]:
@@ -60,6 +76,11 @@ def dispatch(db: DbSession, conn: Connector, bp: Blueprint, s: Session, name: st
         s.transfer_requested = True
         s.log("system", f"Transfer requested: {args.get('reason', '')}")
         return {"ok": True, "message": "Tell the caller you are connecting them to the team now."}
+
+    if name == "record_request":
+        from app.writeback.service import record
+
+        return record(db, bp.tenant_id, s, args)
 
     spec = next((t for t in tool_specs(bp) if t.name == name), None)
     if spec is None:

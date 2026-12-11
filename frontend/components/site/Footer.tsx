@@ -4,7 +4,7 @@ import { Logo } from "@/components/Logo";
 
 export function CTA() {
   return (
-    <section className="px-6 pb-24">
+    <section className="bg-paper px-6 py-24">
       <div className="mx-auto max-w-6xl rounded-[32px] border border-slate-200 bg-white px-8 py-16 sm:px-16">
         <div className="grid items-end gap-10 lg:grid-cols-[1.3fr_1fr]">
           <div>
@@ -38,12 +38,12 @@ export function CTA() {
 
 export function Footer() {
   const cols = [
-    { title: "Product", links: ["How it works", "Security", "Use cases", "Technology"] },
+    { title: "Product", links: ["How it works", "Security", "Use cases", "Live demo"] },
     { title: "Platform", links: ["Dashboard", "Connect a database", "Tool review", "Call logs"] },
     { title: "Company", links: ["About", "Contact", "Privacy", "Terms"] },
   ];
   return (
-    <footer className="border-t border-slate-200">
+    <footer className="border-t border-slate-200 bg-sand">
       <div className="mx-auto grid max-w-7xl gap-10 px-6 py-14 md:grid-cols-[1.5fr_1fr_1fr_1fr]">
         <div>
           <Logo />

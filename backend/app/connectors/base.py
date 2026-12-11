@@ -104,5 +104,17 @@ class Connector(ABC):
     def run_tool_query(self, spec: dict[str, Any], params: dict[str, Any]) -> list[dict[str, Any]]:
         """Run a validated tool spec. Called only by tools/executor.py."""
 
+    def restrict_to(self, names: list[str] | None) -> None:
+        """Hide every table/collection the owner did not allow the AI to read.
+
+        Discovery, tool validation (via discovery) and the SQL identifier checks all go through
+        list_objects, so an object outside the scope is invisible to the whole pipeline.
+        """
+        if not names:
+            return
+        allowed = set(names)
+        unscoped = self.list_objects
+        self.list_objects = lambda: [n for n in unscoped() if n in allowed]  # type: ignore[method-assign]
+
     def close(self) -> None:  # pragma: no cover
         pass

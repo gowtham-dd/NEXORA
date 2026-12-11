@@ -19,8 +19,23 @@ DEFAULT_RULES = [
 ]
 
 
+VOICES = ["Puck", "Charon", "Kore", "Fenrir", "Aoede", "Leda", "Orus", "Zephyr"]
+TONES = {
+    "warm": "Warm and friendly, like a helpful front-desk person.",
+    "formal": "Polite and formal.",
+    "brisk": "Brief and efficient; get to the answer fast.",
+}
+
+
 def default_agent_config(tenant: Tenant) -> dict[str, Any]:
     return {
+        "agent_name": "Nexa",
+        "voice": "Puck",
+        "tone": "warm",
+        "business_hours": "",
+        "after_hours_message": "",
+        "max_call_minutes": 8,
+        "extra_instructions": "",
         "greeting": f"Welcome to {tenant.name}. How can I help you today?",
         "languages": ["en-IN", "hi-IN"],
         "verification": {"caller_id": True, "phone_last4": True},
@@ -74,7 +89,9 @@ def publish(db: Session, tenant: Tenant) -> Blueprint:
     return target
 
 
-def build_system_prompt(bp: Blueprint, tenant_name: str, verified: bool, identity_label: str = "") -> str:
+def build_system_prompt(
+    bp: Blueprint, tenant_name: str, verified: bool, identity_label: str = "", write_kinds: list[str] | None = None
+) -> str:
     d = bp.discovery or {}
     cfg = bp.agent_config or {}
     business = d.get("business", {})
@@ -92,8 +109,25 @@ def build_system_prompt(bp: Blueprint, tenant_name: str, verified: bool, identit
         else "The caller is NOT verified yet. Before using a tool that needs verification, ask for the last 4 digits "
         "of their registered phone number together with the record ID they mention, and call verify_caller."
     )
-    return f"""You are the phone assistant for {tenant_name}, a {business.get('type', 'business')}.
+    persona = f"Your name is {cfg['agent_name']}. " if cfg.get("agent_name") else ""
+    tone = TONES.get(cfg.get("tone", "warm"), TONES["warm"])
+    hours = ""
+    if cfg.get("business_hours"):
+        hours = f"\nBusiness hours: {cfg['business_hours']}."
+        if cfg.get("after_hours_message"):
+            hours += f" Outside these hours, say: {cfg['after_hours_message']}"
+    if write_kinds is None:
+        writing = "You cannot save or change anything. If the caller wants something done, offer a transfer."
+    else:
+        writing = (
+            f"You may save these kinds of requests with record_request: {', '.join(write_kinds) or 'none'}. "
+            "Collect the needed details, read them back, and only save after the caller says yes. "
+            "You can never change or delete existing data."
+        )
+    extra = f"\nOwner instructions:\n{cfg['extra_instructions']}\n" if cfg.get("extra_instructions") else ""
+    return f"""{persona}You are the phone assistant for {tenant_name}, a {business.get('type', 'business')}.
 {business.get('summary', '')}
+Tone: {tone}{hours}
 
 Languages: reply in the caller's language ({langs}). Speak naturally and briefly.
 
@@ -105,6 +139,8 @@ Code meanings in this business's data:
 
 Verification: {status}
 
+Saving requests: {writing}
+
 Rules:
 {rules}
-"""
+{extra}"""

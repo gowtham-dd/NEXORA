@@ -16,6 +16,8 @@
   --font-display: var(--font-instrument-serif);
 
   --color-paper: #faf9f6;
+  /* Alternate section tone: light sand. Sections alternate paper / sand, never dark. */
+  --color-sand: #f1ede6;
 
   --color-ink-900: #1c1917;
   --color-ink-700: #44403c;
@@ -213,7 +215,17 @@ body {
   animation: scroll-cue 1.6s ease-in infinite;
 }
 
+@keyframes spin-slow {
+  to { transform: rotate(360deg); }
+}
+.spin-slow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin-slow 28s linear infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .spin-slow { animation: none; }
   .beam-dot, .row-in, .scroll-cue,
   .flow-line, .float, .pulse-ring, .wave-bar, .fade-up, .caret, .ring, .travel-dot {
     animation: none;

@@ -25,7 +25,7 @@ from app.connectors import connector_for_tenant
 from app.core import llm
 from app.core.db import SessionLocal
 from app.models import Call, Tenant
-from app.runtime.dispatch import declarations, dispatch
+from app.runtime.dispatch import declarations, dispatch, write_kinds
 from app.runtime.session import Session, new_session_id
 from app.runtime.verification import verify_by_caller_id
 from app.tools.executor import CallContext
@@ -96,12 +96,14 @@ async def _run_live(ws: WebSocket, db, conn, tenant: Tenant, bp, s: Session, cal
     cfg = bp.agent_config or {}
     config = types.LiveConnectConfig(
         response_modalities=["AUDIO"],
-        system_instruction=build_system_prompt(bp, tenant.name, s.ctx.verified_identity is not None, s.ctx.identity_label),
-        tools=[types.Tool(function_declarations=[types.FunctionDeclaration(**d) for d in declarations(bp)])],
+        system_instruction=build_system_prompt(
+            bp, tenant.name, s.ctx.verified_identity is not None, s.ctx.identity_label, write_kinds(db, tenant.id)
+        ),
+        tools=[types.Tool(function_declarations=[types.FunctionDeclaration(**d) for d in declarations(bp, db)])],
         input_audio_transcription=types.AudioTranscriptionConfig(),
         output_audio_transcription=types.AudioTranscriptionConfig(),
         speech_config=types.SpeechConfig(
-            voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=settings.gemini_voice))
+            voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=cfg.get("voice") or settings.gemini_voice))
         ),
     )
     t0 = time.monotonic()

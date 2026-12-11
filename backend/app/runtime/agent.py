@@ -12,7 +12,7 @@ from app.config import get_settings
 from app.connectors.base import Connector
 from app.core import llm
 from app.models import Blueprint, Tenant
-from app.runtime.dispatch import declarations, dispatch, tool_specs
+from app.runtime.dispatch import declarations, dispatch, tool_specs, write_kinds
 from app.runtime.session import Session
 from app.tools.executor import match_pattern
 
@@ -31,9 +31,10 @@ def _gemini_reply(db, conn, tenant, bp, s: Session, text: str) -> str:
     from google.genai import types
 
     s.contents.append(types.Content(role="user", parts=[types.Part.from_text(text=text)]))
+    kinds = write_kinds(db, tenant.id)
     config = types.GenerateContentConfig(
-        system_instruction=build_system_prompt(bp, tenant.name, s.ctx.verified_identity is not None, s.ctx.identity_label),
-        tools=[types.Tool(function_declarations=[types.FunctionDeclaration(**d) for d in declarations(bp)])],
+        system_instruction=build_system_prompt(bp, tenant.name, s.ctx.verified_identity is not None, s.ctx.identity_label, kinds),
+        tools=[types.Tool(function_declarations=[types.FunctionDeclaration(**d) for d in declarations(bp, db)])],
         temperature=0.3,
     )
     for _ in range(MAX_HOPS):
@@ -58,7 +59,7 @@ def _gemini_reply(db, conn, tenant, bp, s: Session, text: str) -> str:
         ]
         s.contents.append(types.Content(role="user", parts=parts))
         # Verification may have changed: refresh the instruction for the next hop.
-        config.system_instruction = build_system_prompt(bp, tenant.name, s.ctx.verified_identity is not None, s.ctx.identity_label)
+        config.system_instruction = build_system_prompt(bp, tenant.name, s.ctx.verified_identity is not None, s.ctx.identity_label, kinds)
     return "Let me connect you to a member of our team."
 
 

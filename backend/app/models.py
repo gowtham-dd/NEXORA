@@ -39,6 +39,8 @@ class DbConnection(Base):
     encrypted_url: Mapped[str] = mapped_column(Text)
     display_url: Mapped[str] = mapped_column(Text, default="")
     privilege_check: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    # Tables/collections the AI may read. None = every object the read-only user can see.
+    read_scope: Mapped[list[str] | None] = mapped_column(JSON, nullable=True, default=None)
     status: Mapped[str] = mapped_column(String(20), default="active")
     last_checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
@@ -143,4 +145,50 @@ class UsageLog(Base):
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
     duration_seconds: Mapped[float] = mapped_column(Float, default=0.0)
     call_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class WriteTarget(Base):
+    """Where the agent may write. One per tenant. Default is a Google Sheet in the owner's Drive."""
+
+    __tablename__ = "write_targets"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id("wt"))
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), unique=True, index=True)
+    kind: Mapped[str] = mapped_column(String(20), default="sheets")  # sheets | database | none
+    # kinds of records the agent is allowed to save (order, booking, callback, complaint, request)
+    captures: Mapped[list[str]] = mapped_column(JSON, default=list)
+    # database target: a separate credential that can only INSERT into one table
+    db_type: Mapped[str] = mapped_column(String(20), default="")
+    encrypted_url: Mapped[str] = mapped_column(Text, default="")
+    display_url: Mapped[str] = mapped_column(Text, default="")
+    table: Mapped[str] = mapped_column(String(200), default="")
+    column_map: Mapped[dict[str, str]] = mapped_column(JSON, default=dict)  # nexora field -> column
+    privilege_check: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    # sheets target
+    google_email: Mapped[str] = mapped_column(String(200), default="")
+    encrypted_google_refresh: Mapped[str] = mapped_column(Text, default="")
+    spreadsheet_id: Mapped[str] = mapped_column(String(120), default="")
+    spreadsheet_url: Mapped[str] = mapped_column(Text, default="")
+    last_error: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class AgentRecord(Base):
+    """Every write the agent makes, kept in NEXORA first (outbox), then delivered to the target."""
+
+    __tablename__ = "agent_records"
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id("rec"))
+    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
+    call_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    channel: Mapped[str] = mapped_column(String(10), default="chat")
+    kind: Mapped[str] = mapped_column(String(40))
+    summary: Mapped[str] = mapped_column(Text)
+    details: Mapped[str] = mapped_column(Text, default="")
+    customer_name: Mapped[str] = mapped_column(String(200), default="")
+    callback_number: Mapped[str] = mapped_column(String(40), default="")
+    caller_number: Mapped[str] = mapped_column(String(40), default="")
+    verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    destination: Mapped[str] = mapped_column(String(20), default="nexora")  # sheets | database | nexora
+    delivered: Mapped[bool] = mapped_column(Boolean, default=False)
+    error: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

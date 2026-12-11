@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import agent, auth, operate, setup, tools, twilio
+from app.api import agent, auth, operate, settings as settings_api, setup, tools, twilio
 from app.config import get_settings
 from app.core.db import init_db
 from app.ops.drift import drift_loop
@@ -37,11 +37,11 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for r in (auth.router, setup.router, tools.router, agent.router, operate.router, twilio.router):
+for r in (auth.router, setup.router, settings_api.router, tools.router, agent.router, operate.router, twilio.router):
     app.include_router(r)
 
 
 @app.get("/health", tags=["meta"])
 def health():
     s = get_settings()
-    return {"ok": True, "gemini": s.gemini_enabled, "twilio": bool(s.twilio_account_sid)}
+    return {"ok": True, "gemini": s.gemini_enabled, "twilio": bool(s.twilio_account_sid), "google": s.google_oauth_enabled}

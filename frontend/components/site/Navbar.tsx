@@ -7,10 +7,9 @@ import { Logo } from "@/components/Logo";
 
 const links = [
   { href: "#how", label: "How it works" },
-  { href: "#discovery", label: "Product" },
+  { href: "#product", label: "Product" },
   { href: "#security", label: "Security" },
   { href: "#use-cases", label: "Use cases" },
-  { href: "#stack", label: "Technology" },
 ];
 
 export function Navbar() {

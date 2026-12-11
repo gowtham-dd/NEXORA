@@ -26,7 +26,9 @@ def connector_for_tenant(db, tenant_id: str) -> Connector:
     conn = db.query(DbConnection).filter_by(tenant_id=tenant_id, status="active").first()
     if conn is None:
         raise ConnectorError("No database connected yet")
-    return make_connector(decrypt(conn.encrypted_url))
+    c = make_connector(decrypt(conn.encrypted_url))
+    c.restrict_to(conn.read_scope)
+    return c
 
 
 __all__ = ["Connector", "ConnectorError", "make_connector", "connector_for_tenant", "detect_db_type"]

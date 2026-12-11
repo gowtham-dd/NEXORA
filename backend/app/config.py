@@ -41,6 +41,12 @@ class Settings(BaseSettings):
     twilio_default_to_number: str = ""
     public_base_url: str = "http://localhost:8000"  # must be public HTTPS for Twilio
 
+    # Google OAuth: lets the agent write its log to a Sheet in the owner's Drive (scope drive.file only)
+    google_client_id: str = ""
+    google_client_secret: str = ""
+    google_redirect_uri: str = ""  # default: {public_base_url}/google/oauth/callback
+    frontend_base_url: str = "http://localhost:3000"
+
     # Behaviour
     cors_origins: str = "http://localhost:3000"
     query_timeout_seconds: int = 3
@@ -53,6 +59,14 @@ class Settings(BaseSettings):
         if self.llm_backend == "vertex" and (self.vertex_project or self.vertex_api_key):
             return True
         return bool(self.gemini_api_key or self.gemini_api_keys)
+
+    @property
+    def google_oauth_enabled(self) -> bool:
+        return bool(self.google_client_id and self.google_client_secret)
+
+    @property
+    def google_redirect(self) -> str:
+        return self.google_redirect_uri or f"{self.public_base_url.rstrip('/')}/google/oauth/callback"
 
     @property
     def fallback_api_keys(self) -> list[str]:
