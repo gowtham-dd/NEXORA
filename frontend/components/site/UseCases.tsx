@@ -32,9 +32,10 @@ const tenants = [
 
 export function UseCases() {
   return (
-    <section id="use-cases" className="scroll-mt-20 border-y border-slate-100 bg-slate-50/60 py-28">
+    <section id="use-cases" className="scroll-mt-20 border-y border-white/10 bg-[#1c1917] py-28">
       <div className="mx-auto max-w-7xl px-6">
         <SectionHeading
+          dark
           eyebrow="Use cases"
           title="One platform. Every business gets its own agent."
           description="The same engine adapts to each database it connects to and generates tools that fit that business."
@@ -112,7 +113,7 @@ export function Stack() {
     { name: "Next.js", text: "Dashboard + website", icon: LayoutDashboard },
   ];
   return (
-    <section id="stack" className="scroll-mt-20 py-24">
+    <section id="stack" className="scroll-mt-20 bg-[#faf9f6] py-24">
       <div className="mx-auto max-w-7xl px-6">
         <SectionHeading eyebrow="Technology" title="Built on proven infrastructure." />
         <div className="mt-12 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">

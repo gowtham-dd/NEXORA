@@ -51,80 +51,82 @@ export function StageExplorer() {
   const CurIcon = cur.icon;
 
   return (
-    <div ref={ref} className="space-y-6">
-      {/* HORIZONTAL 5-NODE PIPELINE STEPPER */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+    <div ref={ref} className="grid items-start gap-10 lg:grid-cols-[360px_1fr] lg:gap-12">
+      {/* ARCHITECTURAL METRO SPINE (No boxed cards) */}
+      <ol className="relative ml-4 space-y-6 border-l-2 border-slate-200 pl-8">
         {STAGES.map((s, i) => {
           const on = i === active;
+          const done = i < active;
           const Icon = s.icon;
+          const pct = auto ? progress(local, 0, STAGE_SECONDS) * 100 : 100;
           return (
-            <button
-              key={s.name}
-              type="button"
-              onClick={() => pick(i)}
-              className={`relative flex flex-col justify-between rounded-2xl border p-4 text-left transition ${
-                on
-                  ? "border-ink-900 bg-white shadow-lift"
-                  : "border-ink-900/10 bg-white/60 hover:border-ink-900/30 hover:bg-white"
-              }`}
-            >
-              {i < STAGES.length - 1 && (
-                <span className="pointer-events-none hidden lg:block absolute -right-3 top-1/2 z-10 h-0.5 w-3 -translate-y-1/2 bg-ink-900/20" />
-              )}
-              <div className="flex items-center justify-between">
+            <li key={s.name} className="relative">
+              {/* Circular Spine Node */}
+              <button
+                type="button"
+                onClick={() => pick(i)}
+                className="group w-full text-left"
+              >
                 <span
-                  className={`grid h-8 w-8 place-items-center rounded-xl ${
-                    on ? "bg-brand-600 text-white" : "bg-slate-100 text-ink-600"
+                  className={`absolute -left-[45px] top-0.5 grid h-6 w-6 place-items-center rounded-full border-2 font-mono text-[10px] font-semibold transition-all ${
+                    on
+                      ? "scale-110 border-brand-600 bg-brand-600 text-white shadow-soft"
+                      : done
+                        ? "border-emerald-600 bg-emerald-600 text-white"
+                        : "border-slate-300 bg-[#faf9f6] text-ink-500 group-hover:border-ink-900"
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  {done ? <Check className="h-3 w-3" /> : i + 1}
                 </span>
-                <span className={`font-mono text-xs font-semibold ${on ? "text-brand-600" : "text-ink-400"}`}>
-                  0{i + 1}
-                </span>
-              </div>
-              <div className="mt-3">
-                <p className={`text-sm font-semibold ${on ? "text-ink-900" : "text-ink-700"}`}>{s.name}</p>
-                <div className="mt-2 h-1 overflow-hidden rounded-full bg-slate-100">
-                  <div
-                    className={`h-full rounded-full ${on ? "bg-brand-600" : "bg-transparent"}`}
-                    style={{ width: on ? `${auto ? progress(local, 0, STAGE_SECONDS) * 100 : 100}%` : "0%" }}
-                  />
+
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`flex items-center gap-2 text-base font-semibold transition-colors ${on ? "text-ink-900" : "text-ink-500 group-hover:text-ink-900"}`}>
+                    <Icon className={`h-4 w-4 ${on ? "text-brand-600" : "text-ink-400"}`} />
+                    {s.name}
+                  </span>
+                  <span className={`font-mono text-[11px] ${on ? "text-brand-600" : "text-ink-400"}`}>
+                    0{i + 1}/05
+                  </span>
                 </div>
-              </div>
-            </button>
+
+                {on && (
+                  <div className="mt-2 space-y-3">
+                    <p className="text-sm leading-relaxed text-ink-600">{s.line}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {s.metrics.map((m) => (
+                        <span
+                          key={m}
+                          className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 font-mono text-[10.5px] text-ink-700"
+                        >
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                          {m}
+                        </span>
+                      ))}
+                    </div>
+                    <div className="h-0.5 w-full overflow-hidden rounded-full bg-slate-200">
+                      <div className="h-full bg-brand-600" style={{ width: `${pct}%` }} />
+                    </div>
+                  </div>
+                )}
+              </button>
+            </li>
           );
         })}
-      </div>
+      </ol>
 
-      {/* CLEAN 2-COLUMN STAGE INFOGRAPHIC CANVAS */}
-      <div className="grid gap-6 rounded-[28px] border border-ink-900/10 bg-white p-6 shadow-lift lg:grid-cols-[280px_1fr] lg:p-8">
-        <div className="flex flex-col justify-between border-b border-slate-100 pb-6 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
-          <div>
-            <span className="inline-flex items-center gap-2 rounded-full bg-brand-50 px-3 py-1 font-mono text-[11px] font-semibold text-brand-700">
-              <CurIcon className="h-3.5 w-3.5" />
-              STAGE 0{active + 1}
-            </span>
-            <h3 className="mt-4 text-2xl font-semibold tracking-tight text-ink-900">{cur.name}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-ink-600">{cur.line}</p>
+      {/* DARK-FRAME ENGINEERING HUD */}
+      <div className="overflow-hidden rounded-[28px] border border-ink-900 bg-[#1c1917] p-2 shadow-lift">
+        <div className="flex items-center justify-between px-4 py-2.5 text-xs text-stone-300">
+          <div className="flex items-center gap-2 font-mono text-[11px]">
+            <CurIcon className="h-3.5 w-3.5 text-brand-300" />
+            <span>STAGE 0{active + 1} · {cur.name.toUpperCase()}</span>
           </div>
-
-          <div className="mt-6 space-y-2 border-t border-slate-100 pt-4">
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-400">
-              Stage guarantees
-            </p>
-            {cur.metrics.map((m) => (
-              <div key={m} className="flex items-center gap-2 text-xs font-medium text-ink-800">
-                <span className="grid h-4 w-4 place-items-center rounded-full bg-emerald-50 text-emerald-600">
-                  <Check className="h-2.5 w-2.5" />
-                </span>
-                {m}
-              </div>
-            ))}
-          </div>
+          <span className="font-mono text-[10.5px] text-stone-400">
+            {auto ? "auto-playing · click any stage" : "pinned"}
+          </span>
         </div>
 
-        <div className="min-h-[380px]">
+        <div className="min-h-[390px] rounded-[20px] bg-white p-6 text-ink-900">
           {active === 0 && <ConnectPanel t={local} />}
           {active === 1 && <DiscoverPanel t={local} />}
           {active === 2 && <VerifyPanel t={local} />}

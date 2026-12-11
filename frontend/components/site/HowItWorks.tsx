@@ -9,21 +9,22 @@ const problems = [
 
 export function Problem() {
   return (
-    <section className="border-y border-ink-900/10 bg-[#dcd7cd] py-24">
+    <section className="border-y border-white/10 bg-[#1c1917] py-24 text-paper">
       <div className="mx-auto max-w-7xl px-6">
         <div className="grid gap-12 lg:grid-cols-[1fr_1.6fr]">
           <SectionHeading
+            dark
             align="left"
             eyebrow="The problem"
             title={<>The answers are already in your database.</>}
             description="Your customers just can't reach them by phone without a person in the middle."
           />
-          <div className="grid gap-px overflow-hidden rounded-3xl border border-slate-200 bg-slate-200 sm:grid-cols-3">
+          <div className="grid gap-px overflow-hidden rounded-3xl border border-white/10 bg-white/10 sm:grid-cols-3">
             {problems.map((p) => (
-              <div key={p.title} className="bg-white p-7">
-                <p className="font-display text-5xl text-ink-900">{p.stat}</p>
-                <p className="mt-1 text-sm font-semibold text-brand-600">{p.title}</p>
-                <p className="mt-4 text-sm leading-relaxed text-ink-500">{p.text}</p>
+              <div key={p.title} className="bg-[#292524] p-7">
+                <p className="font-display text-5xl text-paper">{p.stat}</p>
+                <p className="mt-1 text-sm font-semibold text-brand-300">{p.title}</p>
+                <p className="mt-4 text-sm leading-relaxed text-stone-300">{p.text}</p>
               </div>
             ))}
           </div>
@@ -35,7 +36,7 @@ export function Problem() {
 
 export function HowItWorks() {
   return (
-    <section id="how" className="scroll-mt-20 py-28">
+    <section id="how" className="scroll-mt-20 bg-[#faf9f6] py-28 text-ink-900">
       <div className="mx-auto max-w-7xl px-6">
         <SectionHeading
           eyebrow="How it works"

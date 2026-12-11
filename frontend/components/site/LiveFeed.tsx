@@ -54,10 +54,11 @@ export function LiveFeed() {
   const blocked = 37 + Math.floor(n / 6);
 
   return (
-    <section className="py-28">
+    <section className="border-y border-white/10 bg-[#1c1917] py-28 text-paper">
       <div ref={ref} className="mx-auto max-w-7xl px-6">
         <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
           <SectionHeading
+            dark
             align="left"
             eyebrow="In operation"
             title={<>Every call, every query, <span className="accent-word">as it happens</span>.</>}
@@ -72,7 +73,7 @@ export function LiveFeed() {
           </span>
         </div>
 
-        <div className="mt-12 grid gap-px overflow-hidden rounded-3xl border border-slate-200 bg-slate-200 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-12 grid gap-px overflow-hidden rounded-3xl border border-slate-200 bg-slate-200 text-ink-900 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { label: "Calls answered today", value: calls.toLocaleString("en-IN") },
             { label: "Callers verified", value: `${verified}%` },
@@ -86,7 +87,7 @@ export function LiveFeed() {
           ))}
         </div>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[1.1fr_1fr]">
+        <div className="mt-6 grid gap-6 text-ink-900 lg:grid-cols-[1.1fr_1fr]">
           <div className="rounded-3xl border border-slate-200 bg-white p-6">
             <div className="flex items-baseline justify-between">
               <p className="font-semibold">Calls per minute</p>
