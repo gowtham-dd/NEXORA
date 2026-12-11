@@ -102,7 +102,7 @@ SYSTEM = (
 )
 
 
-def gemini_semantics(profile: dict[str, Any], rels: list[dict[str, Any]]) -> dict[str, Any]:
+def gemini_semantics(profile: dict[str, Any], rels: list[dict[str, Any]], *, db=None, tenant_id: str | None = None) -> dict[str, Any]:
     compact = {
         "objects": [
             {
@@ -127,14 +127,14 @@ def gemini_semantics(profile: dict[str, Any], rels: list[dict[str, Any]]) -> dic
         "for every field marked enum,\n"
         '  "customer_questions": [up to 8 questions a phone caller could ask that this data answers]'
     )
-    return llm.generate_json(prompt, system=SYSTEM)
+    return llm.generate_json(prompt, system=SYSTEM, db=db, tenant_id=tenant_id, feature="discovery")
 
 
-def run_semantics(profile: dict[str, Any], rels: list[dict[str, Any]]) -> dict[str, Any]:
+def run_semantics(profile: dict[str, Any], rels: list[dict[str, Any]], *, db=None, tenant_id: str | None = None) -> dict[str, Any]:
     result = heuristic_semantics(profile, rels)
     if llm.enabled():
         try:
-            g = gemini_semantics(profile, rels)
+            g = gemini_semantics(profile, rels, db=db, tenant_id=tenant_id)
             for key in ("business", "entity_labels", "customer_questions"):
                 if g.get(key):
                     result[key] = g[key]

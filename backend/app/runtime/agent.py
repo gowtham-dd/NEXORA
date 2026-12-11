@@ -37,7 +37,14 @@ def _gemini_reply(db, conn, tenant, bp, s: Session, text: str) -> str:
         temperature=0.3,
     )
     for _ in range(MAX_HOPS):
-        resp = llm.client().models.generate_content(model=get_settings().gemini_model, contents=s.contents, config=config)
+        resp = llm.generate_content(
+            s.contents,
+            config=config,
+            db=db,
+            tenant_id=tenant.id,
+            feature="text_agent",
+            call_id=s.call_id,
+        )
         content = resp.candidates[0].content if resp.candidates else None
         if content is None:
             break

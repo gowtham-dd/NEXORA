@@ -32,7 +32,7 @@ def run_discovery(db: Session, tenant_id: str, job_id: str) -> None:
         rels = infer_relationships(conn, profile["objects"])
         _progress(db, job, "relationships")
         _progress(db, job, "pii_masking")
-        sem = run_semantics(profile, rels)
+        sem = run_semantics(profile, rels, db=db, tenant_id=tenant_id)
         _progress(db, job, "meaning")
 
         discovery: dict[str, Any] = {**profile, "relationships": rels, **sem}

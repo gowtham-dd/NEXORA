@@ -37,7 +37,7 @@ def check_and_test(db: Session, tool: Tool, discovery: dict[str, Any], conn) -> 
 def generate_tools(db: Session, tenant_id: str) -> list[Tool]:
     bp = working_blueprint(db, tenant_id)
     discovery = bp.discovery
-    specs = generate_specs(discovery)
+    specs = generate_specs(discovery, db=db, tenant_id=tenant_id)
     # Replace earlier unapproved drafts; keep approved tools untouched.
     db.query(Tool).filter(Tool.tenant_id == tenant_id, Tool.status != "approved").delete()
     approved = {t.name for t in db.query(Tool).filter_by(tenant_id=tenant_id, status="approved")}

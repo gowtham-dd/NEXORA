@@ -221,7 +221,7 @@ SYSTEM = (
 )
 
 
-def gemini_tools(discovery: dict[str, Any], examples: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def gemini_tools(discovery: dict[str, Any], examples: list[dict[str, Any]], *, db=None, tenant_id: str | None = None) -> list[dict[str, Any]]:
     compact = {
         "db_type": discovery["db_type"],
         "business": discovery.get("business"),
@@ -251,15 +251,21 @@ Rules:
 - Include key_source {{object, field}} for the first parameter and owner {{object, field}} when verification is used.
 Here are valid examples for this database: {json.dumps(examples[:2])}
 Return {{"tools": [ToolSpec, ...]}}."""
-    out = llm.generate_json("Discovery:\n" + json.dumps(compact, default=str)[:60_000] + rules, system=SYSTEM)
+    out = llm.generate_json(
+        "Discovery:\n" + json.dumps(compact, default=str)[:60_000] + rules,
+        system=SYSTEM,
+        db=db,
+        tenant_id=tenant_id,
+        feature="tool_generation",
+    )
     return out.get("tools", []) if isinstance(out, dict) else []
 
 
-def generate_specs(discovery: dict[str, Any]) -> list[ToolSpec]:
+def generate_specs(discovery: dict[str, Any], *, db=None, tenant_id: str | None = None) -> list[ToolSpec]:
     raw = heuristic_tools(discovery)
     if llm.enabled():
         try:
-            g = gemini_tools(discovery, raw)
+            g = gemini_tools(discovery, raw, db=db, tenant_id=tenant_id)
             if g:
                 names = {t.get("name") for t in g}
                 raw = g + [t for t in raw if t["name"] not in names]

@@ -9,6 +9,7 @@ import asyncio
 import base64
 import json
 import logging
+import time
 import warnings
 from datetime import UTC, datetime
 
@@ -103,17 +104,40 @@ async def _run_live(ws: WebSocket, db, conn, tenant: Tenant, bp, s: Session, cal
             voice_config=types.VoiceConfig(prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=settings.gemini_voice))
         ),
     )
-    async with llm.client().aio.live.connect(model=settings.gemini_live_model, config=config) as live:
-        greeting = cfg.get("greeting") or f"Welcome to {tenant.name}. How can I help you?"
-        await live.send_client_content(
-            turns=types.Content(role="user", parts=[types.Part(text=f"(The call has connected. Greet the caller with: \"{greeting}\")")]),
-            turn_complete=True,
+    t0 = time.monotonic()
+    try:
+        async with llm.client().aio.live.connect(model=settings.gemini_live_model, config=config) as live:
+            greeting = cfg.get("greeting") or f"Welcome to {tenant.name}. How can I help you?"
+            await live.send_client_content(
+                turns=types.Content(role="user", parts=[types.Part(text=f"(The call has connected. Greet the caller with: \"{greeting}\")")]),
+                turn_complete=True,
+            )
+            caller = asyncio.create_task(_caller_to_gemini(ws, live))
+            agent = asyncio.create_task(_gemini_to_caller(ws, live, db, conn, bp, s, call_sid))
+            done, pending = await asyncio.wait({caller, agent}, return_when=asyncio.FIRST_COMPLETED)
+            for t in pending:
+                t.cancel()
+    finally:
+        elapsed = round(time.monotonic() - t0, 2)
+        llm.record_usage(
+            db,
+            tenant.id,
+            feature="voice_live",
+            model=settings.gemini_live_model,
+            backend=llm.primary_backend_label(),
+            duration_seconds=elapsed,
+            call_id=s.call_id,
         )
-        caller = asyncio.create_task(_caller_to_gemini(ws, live))
-        agent = asyncio.create_task(_gemini_to_caller(ws, live, db, conn, bp, s, call_sid))
-        done, pending = await asyncio.wait({caller, agent}, return_when=asyncio.FIRST_COMPLETED)
-        for t in pending:
-            t.cancel()
+        if call_sid:
+            llm.record_usage(
+                db,
+                tenant.id,
+                feature="twilio_call",
+                model="twilio-voice",
+                backend="twilio",
+                duration_seconds=elapsed,
+                call_id=s.call_id,
+            )
 
 
 async def _caller_to_gemini(ws: WebSocket, live) -> None:
