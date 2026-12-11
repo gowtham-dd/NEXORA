@@ -55,22 +55,6 @@ class Job(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
-class UsageLog(Base):
-    __tablename__ = "usage_logs"
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id("usg"))
-    tenant_id: Mapped[str] = mapped_column(ForeignKey("tenants.id"), index=True)
-    feature: Mapped[str] = mapped_column(String(40), index=True)  # discovery | tool_generation | text_agent | voice_live | twilio_call
-    backend: Mapped[str] = mapped_column(String(20), default="vertex")  # vertex | gemini | twilio
-    model: Mapped[str] = mapped_column(String(80), default="")
-    input_tokens: Mapped[int] = mapped_column(Integer, default=0)
-    output_tokens: Mapped[int] = mapped_column(Integer, default=0)
-    total_tokens: Mapped[int] = mapped_column(Integer, default=0)
-    cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
-    duration_seconds: Mapped[float] = mapped_column(Float, default=0.0)
-    call_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
-
-
 class Blueprint(Base):
     __tablename__ = "blueprints"
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id("bp"))
