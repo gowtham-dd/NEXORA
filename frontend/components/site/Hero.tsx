@@ -216,12 +216,17 @@ export function Hero() {
             </p>
           </div>
 
-          {/* RIGHT: SCROLL-SCRUBBED VIDEO FRAME CANVAS */}
+          {/* RIGHT: SCROLL-SCRUBBED VIDEO FRAME CANVAS (SEAMLESSLY BLENDED) */}
           <div className="relative flex flex-col items-center">
-            <div className="relative w-full overflow-hidden rounded-3xl bg-paper">
+            <div className="relative w-full">
               <canvas
                 ref={canvasRef}
-                className="aspect-video w-full [mask-image:radial-gradient(ellipse_at_center,black_70%,transparent_99%)]"
+                className="aspect-video w-full mix-blend-multiply"
+                style={{
+                  filter: "brightness(1.08) contrast(1.05)",
+                  maskImage: "radial-gradient(ellipse 80% 74% at 50% 50%, black 46%, rgba(0,0,0,0.55) 70%, transparent 94%)",
+                  WebkitMaskImage: "radial-gradient(ellipse 80% 74% at 50% 50%, black 46%, rgba(0,0,0,0.55) 70%, transparent 94%)",
+                }}
                 aria-label="Scroll-scrubbed animation of the NEXORA flying bot interacting with your database"
               />
             </div>
