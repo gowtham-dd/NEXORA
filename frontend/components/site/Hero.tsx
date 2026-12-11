@@ -2,64 +2,355 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, Database, Mic, ShieldCheck, Sparkles, Terminal } from "lucide-react";
+import { ArrowRight, ShieldCheck } from "lucide-react";
 
 const STAGES = [
   {
     code: "01",
-    title: "Listen & Stream",
-    desc: "Caller speaks naturally. Twilio streams 8kHz audio into Gemini Live.",
-    badge: "Twilio -> Gemini Live",
-    cardLeft: { icon: Mic, label: "Caller Voice", value: "\"Where is order ORD-4821?\"" },
-    cardRight: { icon: Sparkles, label: "Intent", value: "track_order · Live Audio" },
-    robotPos: { x: 0, y: 0, rot: -2, scale: 1 },
+    title: "Listen & Walk to DB",
+    desc: "Caller asks a question. The voice agent walks to your read-only database.",
+    tag: "Twilio -> Gemini Live",
   },
   {
     code: "02",
-    title: "Verify & Map Schema",
-    desc: "Caller-ID or last-4 digits are verified before any personal record is touched.",
-    badge: "PII Masked · No FKs needed",
-    cardLeft: { icon: ShieldCheck, label: "Caller Gate", value: "Verified · +91 •••• 0001" },
-    cardRight: { icon: Database, label: "Inferred Link", value: "orders.cust_ref -> customers" },
-    robotPos: { x: 24, y: -10, rot: 2, scale: 1.04 },
+    title: "Toss Unsafe Writes",
+    desc: "Any write/delete request is rejected by the engine and tossed aside.",
+    tag: "sqlglot Firewall",
   },
   {
     code: "03",
-    title: "sqlglot Query Firewall",
-    desc: "The agent calls a human-approved ToolSpec—never raw LLM-generated SQL.",
-    badge: "SELECT only · LIMIT 1",
-    cardLeft: { icon: Terminal, label: "ToolSpec Call", value: "track_order(ORD-4821)" },
-    cardRight: { icon: ShieldCheck, label: "Read-Only DB", value: "ROLE nexora_reader · 41ms" },
-    robotPos: { x: -20, y: -16, rot: -3, scale: 1.07 },
+    title: "Fetch Verified Row",
+    desc: "The agent picks up only the allowlisted, PII-masked record (LIMIT 1).",
+    tag: "ROLE nexora_reader",
   },
   {
     code: "04",
-    title: "Speak Grounded Answer",
-    desc: "Only allowlisted fields return. The agent speaks the verified fact in under 1.2s.",
-    badge: "Audited · <1.2s turn",
-    cardLeft: { icon: Database, label: "Verified Row", value: "{ status: 'Shipped', eta: '1d' }" },
-    cardRight: { icon: Mic, label: "Agent Reply", value: "\"With BlueDart, arrives tomorrow.\"" },
-    robotPos: { x: 10, y: -6, rot: 1, scale: 1.02 },
+    title: "Deliver Grounded Answer",
+    desc: "It brings the verified data back and speaks the answer in under 1.2s.",
+    tag: "Grounded · Audited",
   },
 ];
 
-const WAVE_BARS = [
-  14, 28, 18, 42, 65, 34, 82, 52, 95, 44, 72, 100, 58, 86, 38, 92, 48, 76, 62, 32, 84, 46, 68, 26, 54, 20, 36, 16,
-];
-
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a: number, b: number, t: number) => a + (b - a) * clamp(t);
+const ease = (t: number) => {
+  const x = clamp(t);
+  return x * x * (3 - 2 * x);
+};
+
+function drawRoundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+}
+
+function drawScene(ctx: CanvasRenderingContext2D, w: number, h: number, p: number) {
+  ctx.clearRect(0, 0, w, h);
+
+  const floorY = h * 0.78;
+  const callerX = w * 0.16;
+  const dbX = w * 0.79;
+
+  // Subtle floor baseline
+  ctx.strokeStyle = "#e7e5e4";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(w * 0.06, floorY);
+  ctx.lineTo(w * 0.94, floorY);
+  ctx.stroke();
+
+  // Left Station: Caller Microphone Pedestal
+  ctx.save();
+  ctx.fillStyle = "#f5f5f4";
+  ctx.strokeStyle = "#d6d3d1";
+  ctx.lineWidth = 1.5;
+  drawRoundedRect(ctx, callerX - 34, floorY - 12, 68, 12, 6);
+  ctx.fill();
+  ctx.stroke();
+
+  // Soundwave arcs at caller station (strong at start & end)
+  const waveAlpha = p < 0.25 ? 1 - p * 2.5 : p > 0.78 ? (p - 0.78) * 4.5 : 0.15;
+  ctx.strokeStyle = `rgba(196, 65, 12, ${clamp(waveAlpha, 0.12, 0.9)})`;
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 3; i++) {
+    const r = 18 + i * 11;
+    ctx.beginPath();
+    ctx.arc(callerX, floorY - 72, r, -Math.PI * 0.35, Math.PI * 0.35);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // Right Station: 3D Read-Only Database Cylinder + Sliding Drawer
+  const drawerOpen =
+    p < 0.22 ? 0 : p < 0.35 ? ease((p - 0.22) / 0.13) : p < 0.72 ? 1 : 1 - ease((p - 0.72) / 0.1);
+
+  ctx.save();
+  const dbW = 104;
+  const dbH = 128;
+  const dbTop = floorY - dbH;
+
+  // DB floor shadow
+  ctx.fillStyle = "rgba(28, 25, 23, 0.06)";
+  ctx.beginPath();
+  ctx.ellipse(dbX, floorY + 3, 62, 10, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // DB cylinder body
+  ctx.fillStyle = "#eff8f6";
+  ctx.strokeStyle = "#2a8c7e";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(dbX - dbW / 2, dbTop + 18);
+  ctx.lineTo(dbX - dbW / 2, floorY - 14);
+  ctx.ellipse(dbX, floorY - 14, dbW / 2, 16, 0, Math.PI, 0, true);
+  ctx.lineTo(dbX + dbW / 2, dbTop + 18);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // DB middle rings
+  for (let i = 1; i <= 2; i++) {
+    ctx.beginPath();
+    ctx.ellipse(dbX, dbTop + 18 + i * 32, dbW / 2, 14, 0, 0, Math.PI);
+    ctx.strokeStyle = "rgba(42, 140, 126, 0.35)";
+    ctx.stroke();
+  }
+
+  // DB top ellipse
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = "#2a8c7e";
+  ctx.beginPath();
+  ctx.ellipse(dbX, dbTop + 18, dbW / 2, 16, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#1f7266";
+  ctx.font = "600 10px ui-monospace, monospace";
+  ctx.textAlign = "center";
+  ctx.fillText("READ-ONLY DB", dbX, dbTop + 21);
+
+  // Sliding Drawer on left side of DB
+  if (drawerOpen > 0.02) {
+    const dx = dbX - dbW / 2 - 44 * drawerOpen;
+    const dy = floorY - 62;
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#2a8c7e";
+    ctx.lineWidth = 1.8;
+    drawRoundedRect(ctx, dx, dy, 48, 28, 6);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // ================= UNSAFE WRITE BOX (GETS TOSSED AWAY!) =================
+  // Visible in DB drawer 0.25..0.38, tossed in parabolic arc 0.38..0.58
+  if (p >= 0.25 && p <= 0.62) {
+    ctx.save();
+    let bx = dbX - 72;
+    let by = floorY - 78;
+    let rot = 0;
+    let alpha = 1;
+
+    if (p > 0.38) {
+      const t = clamp((p - 0.38) / 0.22);
+      bx = lerp(dbX - 72, w * 0.96, t);
+      by = floorY - 78 - Math.sin(t * Math.PI) * 140 + t * 60;
+      rot = t * Math.PI * 2.4;
+      alpha = 1 - Math.max(0, (t - 0.65) / 0.35);
+    }
+
+    ctx.globalAlpha = alpha;
+    ctx.translate(bx, by);
+    ctx.rotate(rot);
+    ctx.fillStyle = "#ffe4e6";
+    ctx.strokeStyle = "#e11d48";
+    ctx.lineWidth = 2;
+    drawRoundedRect(ctx, -17, -17, 34, 34, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#be123c";
+    ctx.font = "700 8.5px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("WRITE", 0, -1);
+    ctx.fillText("DENY", 0, 9);
+    ctx.restore();
+  }
+
+  // ================= ROBOT POSITION, STRIDE & CARRYING STATE =================
+  // 0.00..0.28: walks callerX -> dbX - 110
+  // 0.28..0.70: stands at dbX - 110 (tosses red box, picks up teal cube)
+  // 0.70..0.95: walks back to callerX + 55 carrying teal cube
+  let rx = callerX + 55;
+  let facing = 1; // 1 = right, -1 = left
+  let walkCycle = 0;
+
+  if (p < 0.28) {
+    const t = ease(p / 0.28);
+    rx = lerp(callerX + 55, dbX - 108, t);
+    facing = 1;
+    walkCycle = Math.sin(p * 42);
+  } else if (p < 0.7) {
+    rx = dbX - 108;
+    facing = 1;
+    walkCycle = 0;
+  } else if (p < 0.94) {
+    const t = ease((p - 0.7) / 0.24);
+    rx = lerp(dbX - 108, callerX + 55, t);
+    facing = -1;
+    walkCycle = Math.sin(p * 42);
+  } else {
+    rx = callerX + 55;
+    facing = -1;
+    walkCycle = 0;
+  }
+
+  const carryingCube = p >= 0.62;
+  const tossArmLift = p >= 0.35 && p <= 0.48 ? Math.sin(((p - 0.35) / 0.13) * Math.PI) : 0;
+  const bob = Math.abs(walkCycle) * -4;
+  const ry = floorY + bob;
+
+  // Robot Shadow
+  ctx.fillStyle = "rgba(28, 25, 23, 0.09)";
+  ctx.beginPath();
+  ctx.ellipse(rx, floorY + 3, 28, 6, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Draw Articulated Robot
+  ctx.save();
+  ctx.translate(rx, ry);
+
+  // Legs
+  ctx.strokeStyle = "#1c1917";
+  ctx.lineWidth = 5.5;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(-9, -24);
+  ctx.lineTo(-9 + walkCycle * 9, -4);
+  ctx.moveTo(9, -24);
+  ctx.lineTo(9 - walkCycle * 9, -4);
+  ctx.stroke();
+
+  // Torso
+  ctx.fillStyle = "#292524";
+  ctx.strokeStyle = "#1c1917";
+  ctx.lineWidth = 2;
+  drawRoundedRect(ctx, -20, -64, 40, 42, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  // Chest core badge
+  ctx.fillStyle = carryingCube ? "#2a8c7e" : "#c4410c";
+  ctx.beginPath();
+  ctx.arc(0, -43, 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Head
+  ctx.fillStyle = "#faf9f6";
+  ctx.strokeStyle = "#1c1917";
+  ctx.lineWidth = 2;
+  drawRoundedRect(ctx, -24, -108, 48, 38, 14);
+  ctx.fill();
+  ctx.stroke();
+
+  // Studio Headphones
+  ctx.strokeStyle = "#c4410c";
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(0, -90, 26, Math.PI, 0);
+  ctx.stroke();
+  ctx.fillStyle = "#c4410c";
+  drawRoundedRect(ctx, -29, -96, 8, 18, 4);
+  ctx.fill();
+  drawRoundedRect(ctx, 21, -96, 8, 18, 4);
+  ctx.fill();
+
+  // Visor & Expressive Eyes
+  ctx.fillStyle = "#1c1917";
+  drawRoundedRect(ctx, -17 + facing * 2, -98, 34, 18, 7);
+  ctx.fill();
+  ctx.fillStyle = p >= 0.35 && p <= 0.5 ? "#fb7185" : "#5eead4";
+  ctx.beginPath();
+  ctx.arc(-6 + facing * 3, -89, 3.2, 0, Math.PI * 2);
+  ctx.arc(7 + facing * 3, -89, 3.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Arms
+  ctx.strokeStyle = "#44403c";
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  // Back arm
+  ctx.beginPath();
+  ctx.moveTo(-18 * facing, -55);
+  ctx.lineTo(-26 * facing - walkCycle * 7, -34);
+  ctx.stroke();
+  // Front arm (lifts when tossing or carrying)
+  const handX = 28 * facing + walkCycle * 6;
+  const handY = -36 - tossArmLift * 28 - (carryingCube ? 12 : 0);
+  ctx.beginPath();
+  ctx.moveTo(18 * facing, -55);
+  ctx.lineTo(handX, handY);
+  ctx.stroke();
+
+  // Verified Teal Data Cube (when picked up!)
+  if (carryingCube) {
+    ctx.fillStyle = "#d7efea";
+    ctx.strokeStyle = "#2a8c7e";
+    ctx.lineWidth = 2;
+    drawRoundedRect(ctx, handX - 13, handY - 16, 26, 26, 6);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#1f7266";
+    ctx.font = "700 7.5px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("ROW", handX, handY - 1);
+  }
+
+  ctx.restore();
+
+  // Floating Speech / Status Pill above active action
+  let pillText = 'Caller: "Where is order ORD-4821?"';
+  let pillStroke = "#c4410c";
+  if (p >= 0.28 && p < 0.58) {
+    pillText = "Tossing unsafe WRITE box -> Read-only enforced!";
+    pillStroke = "#e11d48";
+  } else if (p >= 0.58 && p < 0.85) {
+    pillText = "Fetched verified row: { status: 'Shipped' }";
+    pillStroke = "#2a8c7e";
+  } else if (p >= 0.85) {
+    pillText = 'Agent: "With BlueDart, arriving tomorrow."';
+    pillStroke = "#2a8c7e";
+  }
+
+  ctx.save();
+  ctx.font = "600 11.5px ui-monospace, monospace";
+  const tw = ctx.measureText(pillText).width + 28;
+  const px = clamp(rx, tw / 2 + 12, w - tw / 2 - 12) - tw / 2;
+  const py = floorY - 152;
+  ctx.fillStyle = "#ffffff";
+  ctx.strokeStyle = pillStroke;
+  ctx.lineWidth = 1.5;
+  drawRoundedRect(ctx, px, py, tw, 30, 15);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = "#1c1917";
+  ctx.textAlign = "center";
+  ctx.fillText(pillText, px + tw / 2, py + 19);
+  ctx.restore();
+}
 
 export function Hero() {
   const track = useRef<HTMLElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const [progress, setProgress] = useState(0);
-  const [tilt, setTilt] = useState({ x: 0, y: 0 });
-  const target = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let raf = 0;
-    const cur = { x: 0, y: 0 };
-
     const onScroll = () => {
       const el = track.current;
       if (!el) return;
@@ -67,43 +358,30 @@ export function Hero() {
       const span = r.height - window.innerHeight;
       setProgress(span > 0 ? clamp(-r.top / span) : 0);
     };
-
-    const onMove = (e: PointerEvent) => {
-      if (reduced) return;
-      target.current = {
-        x: (e.clientX / window.innerWidth) * 2 - 1,
-        y: (e.clientY / window.innerHeight) * 2 - 1,
-      };
-    };
-
-    const loop = () => {
-      cur.x += (target.current.x - cur.x) * 0.08;
-      cur.y += (target.current.y - cur.y) * 0.08;
-      setTilt((t) =>
-        Math.abs(t.x - cur.x) + Math.abs(t.y - cur.y) > 0.001 ? { x: cur.x, y: cur.y } : t
-      );
-      raf = requestAnimationFrame(loop);
-    };
-
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
-    window.addEventListener("pointermove", onMove, { passive: true });
-    if (!reduced) raf = requestAnimationFrame(loop);
-
     return () => {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
-      window.removeEventListener("pointermove", onMove);
-      cancelAnimationFrame(raf);
     };
   }, []);
 
-  const focus = clamp(progress * 1.15) * 3;
-  const activeIdx = Math.min(3, Math.round(focus));
-  const stage = STAGES[activeIdx];
-  const LeftIcon = stage.cardLeft.icon;
-  const RightIcon = stage.cardRight.icon;
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawScene(ctx, rect.width, rect.height, progress);
+  }, [progress]);
+
+  const activeIdx = Math.min(3, Math.floor(progress * 3.99));
 
   const scrollToStage = (idx: number) => {
     const el = track.current;
@@ -113,102 +391,68 @@ export function Hero() {
   };
 
   return (
-    <section ref={track} className="relative bg-[#090b0d] text-white lg:h-[260vh]">
+    <section ref={track} className="relative border-b border-slate-200 bg-paper lg:h-[300vh]">
       <div className="relative overflow-hidden lg:sticky lg:top-0 lg:h-screen">
-        {/* Ambient Radial Glow & Dot Matrix */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0"
-          style={{
-            background:
-              "radial-gradient(circle at 64% 48%, rgba(45, 212, 191, 0.14), transparent 46%), radial-gradient(circle at 22% 28%, rgba(163, 230, 53, 0.08), transparent 40%)",
-          }}
-        />
-        <div
-          aria-hidden
-          className="bg-dots pointer-events-none absolute inset-0 opacity-40"
-          style={{ transform: `translate3d(${tilt.x * -10}px, ${tilt.y * -10}px, 0)` }}
-        />
+        <div aria-hidden className="pointer-events-none absolute inset-0 bg-grid opacity-75" />
 
-        {/* Full-Width Animated Audio Waveform Backdrop */}
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center justify-center gap-2 px-6 opacity-35"
-          style={{ transform: `translate3d(${tilt.x * -18}px, calc(-50% + ${tilt.y * -8}px), 0)` }}
-        >
-          {WAVE_BARS.map((h, i) => {
-            const boost = 0.65 + 0.5 * Math.sin(progress * Math.PI * 3 + i * 0.55);
-            return (
-              <span
-                key={i}
-                className="w-1.5 rounded-full bg-teal-400/70 transition-all duration-300 sm:w-2"
-                style={{ height: `${Math.round(h * 1.45 * boost)}px` }}
-              />
-            );
-          })}
-        </div>
-
-        {/* Main Content Grid */}
-        <div className="relative mx-auto grid h-full max-w-7xl items-center gap-8 px-6 pb-10 pt-24 lg:grid-cols-[0.95fr_1.05fr] lg:pt-14">
-          {/* LEFT: EDITORIAL COPY + SCROLL RAIL */}
+        <div className="relative mx-auto grid h-full max-w-7xl items-center gap-8 px-6 pb-10 pt-20 lg:grid-cols-[0.88fr_1.12fr] lg:pt-14">
+          {/* LEFT: WARM PAPER EDITORIAL COPY + SCROLL RAIL */}
           <div className="relative z-10 space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-teal-300 backdrop-blur-sm">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#a3e635]" />
-              AI Voice Agent · Database Compiler
-            </div>
-
-            <h1 className="text-[40px] font-semibold leading-[1.02] tracking-[-0.035em] text-white sm:text-[54px] xl:text-[60px]">
-              Your database,
-              <br />
-              now <span className="font-display italic font-normal text-[#a3e635]">answers</span> the phone.
-            </h1>
-
-            <p className="max-w-md text-base leading-relaxed text-slate-300">
-              Scroll to watch the NEXORA voice agent listen to a caller, verify identity, query your read-only database through a sqlglot firewall, and speak back a grounded answer.
+            <p className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-ink-700 shadow-soft">
+              <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
+              Database-to-Voice Agent Compiler
             </p>
 
-            <div className="flex flex-wrap gap-3">
+            <h1 className="text-[40px] font-semibold leading-[1.03] tracking-[-0.035em] text-ink-900 sm:text-[52px] xl:text-[58px]">
+              Your database,
+              <br />
+              now <span className="accent-word pr-1 text-[1.06em]">answers</span> the phone.
+            </h1>
+
+            <p className="max-w-md text-base leading-relaxed text-ink-700">
+              Scroll to watch the NEXORA agent walk to your database, toss out unsafe writes, fetch the verified row, and speak the answer back to your caller.
+            </p>
+
+            <div className="flex flex-col gap-3 sm:flex-row">
               <Link
                 href="/app/connect"
-                className="group inline-flex items-center gap-2 rounded-full bg-[#a3e635] px-6 py-3 text-sm font-semibold text-[#090b0d] transition hover:bg-[#bef264]"
+                className="group inline-flex items-center justify-center gap-2 rounded-full bg-ink-900 px-6 py-3 text-sm font-semibold text-paper transition hover:bg-black"
               >
                 Connect your database
                 <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />
               </Link>
               <Link
                 href="/app"
-                className="inline-flex items-center rounded-full border border-white/20 bg-white/5 px-6 py-3 text-sm font-semibold text-white backdrop-blur-sm transition hover:border-white/50"
+                className="inline-flex items-center justify-center rounded-full border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-ink-900 transition hover:border-ink-900"
               >
                 Open live console
               </Link>
             </div>
 
-            {/* Interactive 4-Stage Scroll Rail */}
             <ol className="hidden max-w-md space-y-1.5 pt-2 lg:block">
               {STAGES.map((st, i) => {
                 const on = i === activeIdx;
-                const local = clamp(focus - i + 1);
                 return (
                   <li key={st.code}>
                     <button
                       type="button"
                       onClick={() => scrollToStage(i)}
-                      className={`relative w-full pl-5 text-left transition-opacity duration-300 ${
+                      className={`relative w-full pl-5 text-left transition-opacity duration-200 ${
                         i <= activeIdx ? "opacity-100" : "opacity-40 hover:opacity-75"
                       }`}
                     >
-                      <span className="absolute left-0 top-1.5 h-[calc(100%-6px)] w-px bg-white/15">
-                        <span className="block w-px bg-[#a3e635]" style={{ height: `${local * 100}%` }} />
+                      <span className="absolute left-0 top-1.5 h-[calc(100%-6px)] w-px bg-slate-200">
+                        <span className="block w-px bg-brand-600" style={{ height: on ? "100%" : i < activeIdx ? "100%" : "0%" }} />
                       </span>
                       <div className="flex items-baseline justify-between gap-2">
-                        <p className="flex items-baseline gap-2 text-sm font-semibold text-white">
-                          <span className="font-mono text-[11px] text-teal-400">{st.code}</span>
+                        <p className="flex items-baseline gap-2 text-sm font-semibold text-ink-900">
+                          <span className="font-mono text-[11px] text-brand-600">{st.code}</span>
                           {st.title}
                         </p>
-                        <span className="font-mono text-[10px] text-slate-400">{st.badge}</span>
+                        <span className="font-mono text-[10px] text-ink-400">{st.tag}</span>
                       </div>
                       <p
-                        className={`overflow-hidden text-xs leading-relaxed text-slate-300 transition-[max-height,opacity] duration-300 ${
+                        className={`overflow-hidden text-xs leading-relaxed text-ink-600 transition-[max-height,opacity] duration-300 ${
                           on ? "max-h-12 pb-1.5 pt-0.5 opacity-100" : "max-h-0 opacity-0"
                         }`}
                       >
@@ -219,70 +463,31 @@ export function Hero() {
                 );
               })}
             </ol>
+
+            <p className="flex items-center gap-1.5 text-xs text-ink-500">
+              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              Read-only database user enforced. Writes are blocked by the DB engine.
+            </p>
           </div>
 
-          {/* RIGHT: 3D VOICE AGENT ROBOT + FLOATING HOLOGRAPHIC PARALLAX CARDS */}
-          <div className="relative flex min-h-[420px] items-center justify-center lg:min-h-[540px]">
-            {/* Glowing Floor Halo */}
-            <div
-              aria-hidden
-              className="pointer-events-none absolute bottom-6 h-20 w-72 rounded-full bg-teal-400/20 blur-2xl"
-              style={{ transform: `translate3d(${stage.robotPos.x * 0.5}px, 0, 0) scale(${stage.robotPos.scale})` }}
-            />
-
-            {/* Moving 3D Robot */}
-            <div
-              className="relative z-10 w-[300px] transition-transform duration-500 ease-out sm:w-[370px] lg:w-[430px]"
-              style={{
-                transform: `translate3d(${stage.robotPos.x + tilt.x * 16}px, ${stage.robotPos.y + tilt.y * 12}px, 0) rotate(${stage.robotPos.rot + tilt.x * 2}deg) scale(${stage.robotPos.scale})`,
-              }}
-            >
-              <img
-                src="/hero-agent.jpg"
-                alt="NEXORA AI Voice Agent Robot"
-                className="h-auto w-full select-none object-contain [mask-image:radial-gradient(ellipse_at_center,black_54%,transparent_82%)]"
+          {/* RIGHT: 60FPS SCROLL-SCRUBBED ROBOT WORKFLOW CANVAS */}
+          <div className="relative flex flex-col items-center">
+            <div className="w-full rounded-3xl border border-slate-200 bg-white/80 p-3 shadow-soft backdrop-blur-sm">
+              <canvas
+                ref={canvasRef}
+                className="h-[340px] w-full sm:h-[410px]"
+                aria-label="Scroll-scrubbed animation of the NEXORA robot walking to the database, tossing unsafe write requests, and returning verified data"
               />
             </div>
 
-            {/* Floating Holographic Card — Left */}
-            <div
-              className="absolute left-0 top-12 z-20 max-w-[220px] rounded-2xl border border-teal-400/30 bg-[#0f171a]/80 p-3.5 backdrop-blur-md transition-all duration-500 sm:left-2 lg:-left-4 lg:top-20"
-              style={{
-                transform: `translate3d(${tilt.x * -20}px, ${tilt.y * -14 - progress * 24}px, 0)`,
-                boxShadow: "0 12px 36px -12px rgba(45, 212, 191, 0.25)",
-              }}
-            >
-              <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-teal-300">
-                <LeftIcon className="h-3.5 w-3.5" />
-                {stage.cardLeft.label}
-              </div>
-              <p className="mt-1.5 font-mono text-xs text-white">{stage.cardLeft.value}</p>
-            </div>
-
-            {/* Floating Holographic Card — Right */}
-            <div
-              className="absolute bottom-14 right-0 z-20 max-w-[235px] rounded-2xl border border-[#a3e635]/35 bg-[#0f171a]/80 p-3.5 backdrop-blur-md transition-all duration-500 sm:right-2 lg:bottom-20"
-              style={{
-                transform: `translate3d(${tilt.x * 22}px, ${tilt.y * 16 + progress * 16}px, 0)`,
-                boxShadow: "0 12px 36px -12px rgba(163, 230, 53, 0.22)",
-              }}
-            >
-              <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#a3e635]">
-                <RightIcon className="h-3.5 w-3.5" />
-                {stage.cardRight.label}
-              </div>
-              <p className="mt-1.5 font-mono text-xs text-white">{stage.cardRight.value}</p>
-            </div>
-
-            {/* Scroll Cue */}
             <p
-              className="absolute bottom-0 left-1/2 hidden -translate-x-1/2 items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.18em] text-slate-400 transition-opacity duration-500 lg:flex"
-              style={{ opacity: progress > 0.2 ? 0 : 1 }}
+              className="mt-3 hidden items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.18em] text-ink-500 transition-opacity duration-500 lg:flex"
+              style={{ opacity: progress > 0.15 ? 0 : 1 }}
             >
-              <span className="relative block h-5 w-3 rounded-full border border-white/25">
-                <span className="scroll-cue absolute left-1/2 top-1 h-1.5 w-0.5 -translate-x-1/2 rounded-full bg-[#a3e635]" />
+              <span className="relative block h-5 w-3 rounded-full border border-ink-300">
+                <span className="scroll-cue absolute left-1/2 top-1 h-1.5 w-0.5 -translate-x-1/2 rounded-full bg-brand-600" />
               </span>
-              scroll to animate agent
+              scroll to move agent
             </p>
           </div>
         </div>
