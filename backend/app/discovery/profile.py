@@ -44,6 +44,11 @@ PERSON_WORDS = ("customer", "guest", "patient", "user", "student", "member", "cl
                 "staff", "doctor", "profile", "people", "person", "contact", "account")
 
 
+def _is_key_name(name: str) -> bool:
+    leaf = name.rsplit(".", 1)[-1].lower()
+    return leaf in ("_id", "id", "uuid", "guid") or leaf.endswith(("_id", "_uuid"))
+
+
 def profile_field(name: str, ftype: str, values: list[Any], object_name: str = "") -> dict[str, Any]:
     present = [v for v in values if v is not None]
     hashable = [v if isinstance(v, str | int | float | bool) else json.dumps(v, default=str) for v in present]
@@ -61,6 +66,9 @@ def profile_field(name: str, ftype: str, values: list[Any], object_name: str = "
         and pattern is None
         and len(present) >= 10
         and 1 < distinct <= 12
+        # codes repeat across rows; unique values (ids, names in a small table) are never codes
+        and distinct < len(present)
+        and not _is_key_name(name)
         and (all_str or (all_int and bool(CODE_NAME.search(name))))
         and not (all_str and DATE_RE.match(present[0]))
     )

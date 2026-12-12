@@ -82,3 +82,16 @@ def test_masking():
     assert pii_kind("status", [1, 2]) is None
     assert mask_value("phone", "+919876543210") == "+91 98XXXXXX10"
     assert mask_value("email", "asha@example.com") == "a***@example.com"
+
+
+def test_ids_and_unique_names_are_not_status_codes():
+    """A 10-row products table: _id and title have 10 unique values; status repeats and is a real code."""
+    from app.discovery.profile import profile_field
+
+    ids = [f"6b1d928ce1eebd33af18c2{i:02x}" for i in range(10)]
+    titles = [f"Product {i}" for i in range(10)]
+    statuses = ["active", "active", "draft", "active", "retired", "draft", "active", "active", "draft", "active"]
+    assert not profile_field("_id", "string", ids, "products")["enum"]
+    assert not profile_field("title", "string", titles, "products")["enum"]
+    assert not profile_field("category_id", "string", ["c1", "c2"] * 5, "products")["enum"]
+    assert profile_field("status", "string", statuses, "products")["enum"]
