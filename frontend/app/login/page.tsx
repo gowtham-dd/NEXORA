@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ArrowRight, Loader2, Lock, MailCheck } from "lucide-react";
 import { Logo } from "@/components/Logo";
-import { githubEnabled, googleEnabled, sendMagicLink, signIn, signInWithProvider, signUp, supabaseEnabled, syncSession } from "@/lib/auth";
+import { githubEnabled, googleEnabled, sendMagicLink, sendPasswordReset, signIn, signInWithProvider, signUp, supabaseEnabled, syncSession } from "@/lib/auth";
 
 const socialEnabled = googleEnabled || githubEnabled;
 
@@ -14,7 +14,7 @@ const input =
 
 export default function LoginPage() {
   const router = useRouter();
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
+  const [mode, setMode] = useState<"signin" | "signup" | "forgot">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [org, setOrg] = useState("");
@@ -23,6 +23,7 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
   const [linkSent, setLinkSent] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
 
   const [expiredNote, setExpiredNote] = useState(false);
   const [next, setNext] = useState("/app");
@@ -35,6 +36,7 @@ export default function LoginPage() {
     /* eslint-disable react-hooks/set-state-in-effect -- one-time read of the URL after mount */
     if (/^\/app(\/[\w-]*)*$/.test(n)) setNext(n);
     setExpiredNote(q.get("expired") === "1");
+    if (q.get("forgot") === "1" && supabaseEnabled) setMode("forgot");
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
@@ -46,7 +48,11 @@ export default function LoginPage() {
     setBusy(true);
     setError("");
     try {
-      if (mode === "signin") {
+      if (mode === "forgot") {
+        await sendPasswordReset(email);
+        setResetSent(true);
+        setSent(true);
+      } else if (mode === "signin") {
         await signIn(email, password);
         router.replace(next);
       } else {
@@ -73,18 +79,33 @@ export default function LoginPage() {
               </span>
               <h1 className="mt-5 text-2xl font-semibold tracking-tight">Check your inbox</h1>
               <p className="mt-2 text-sm text-ink-500">
-                {linkSent ? "We sent a sign-in link to " : "We sent a confirmation link to "}
-                <b className="text-ink-900">{email}</b>.{" "}
-                {linkSent ? "Open it on this device to sign in." : "Open it to finish creating your account."}
+                {resetSent
+                  ? "If an account exists for "
+                  : linkSent
+                    ? "We sent a sign-in link to "
+                    : "We sent a confirmation link to "}
+                <b className="text-ink-900">{email}</b>
+                {resetSent ? ", we sent it a password reset link. " : ". "}
+                {resetSent
+                  ? "The link works once and expires in 1 hour. Check spam if you don't see it."
+                  : linkSent
+                    ? "Open it on this device to sign in."
+                    : "Open it to finish creating your account."}
               </p>
-              <button className="mt-6 text-sm font-semibold text-brand-600" onClick={() => { setSent(false); setLinkSent(false); setMode("signin"); }}>
+              <button className="mt-6 text-sm font-semibold text-brand-600" onClick={() => { setSent(false); setLinkSent(false); setResetSent(false); setMode("signin"); }}>
                 Back to sign in
               </button>
             </div>
           ) : (
             <>
               <h1 className="text-3xl font-semibold tracking-[-0.03em]">
-                {mode === "signin" ? "Welcome back" : <>Create your <span className="accent-word">workspace</span></>}
+                {mode === "signin" ? (
+                  "Welcome back"
+                ) : mode === "forgot" ? (
+                  <>Reset your <span className="accent-word">password</span></>
+                ) : (
+                  <>Create your <span className="accent-word">workspace</span></>
+                )}
               </h1>
               {expiredNote && mode === "signin" && (
                 <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
@@ -92,10 +113,14 @@ export default function LoginPage() {
                 </p>
               )}
               <p className="mt-2 text-sm text-ink-500">
-                {mode === "signin" ? "Sign in to manage your voice agent." : "One workspace per business. You can connect a database next."}
+                {mode === "signin"
+                  ? "Sign in to manage your voice agent."
+                  : mode === "forgot"
+                    ? "Enter your account email and we'll send you a link to choose a new password."
+                    : "One workspace per business. You can connect a database next."}
               </p>
 
-              {socialEnabled && (
+              {socialEnabled && mode !== "forgot" && (
                 <>
                   {googleEnabled && (
                   <button
@@ -130,7 +155,7 @@ export default function LoginPage() {
                 </>
               )}
 
-              <form onSubmit={submit} className={`space-y-3 ${socialEnabled ? "" : "mt-7"}`}>
+              <form onSubmit={submit} className={`space-y-3 ${socialEnabled && mode !== "forgot" ? "" : "mt-7"}`}>
                 {mode === "signup" && (
                   <>
                     <input className={input} placeholder="Business name" value={org} onChange={(e) => setOrg(e.target.value)} required minLength={2} />
@@ -143,23 +168,39 @@ export default function LoginPage() {
                   </>
                 )}
                 <input className={input} type="email" placeholder="Work email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-                <input
-                  className={input}
-                  type="password"
-                  placeholder={mode === "signup" ? "Password (8+ characters)" : "Password"}
-                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  minLength={mode === "signup" ? 8 : 1}
-                />
+                {mode !== "forgot" && (
+                  <input
+                    className={input}
+                    type="password"
+                    placeholder={mode === "signup" ? "Password (8+ characters)" : "Password"}
+                    autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    minLength={mode === "signup" ? 8 : 1}
+                  />
+                )}
+                {mode === "signin" && supabaseEnabled && (
+                  <div className="-mt-1 text-right">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMode("forgot");
+                        setError("");
+                      }}
+                      className="text-xs font-semibold text-brand-600 hover:text-brand-700"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                )}
                 {error && <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
                 <button
                   disabled={busy}
                   className="group flex w-full items-center justify-center gap-2 rounded-xl bg-ink-900 py-2.5 text-sm font-semibold text-paper transition hover:bg-black disabled:opacity-60"
                 >
                   {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                  {mode === "signin" ? "Sign in" : "Create workspace"}
+                  {mode === "signin" ? "Sign in" : mode === "forgot" ? "Send reset link" : "Create workspace"}
                   {!busy && <ArrowRight className="h-4 w-4 transition group-hover:translate-x-0.5" />}
                 </button>
               </form>
@@ -189,7 +230,7 @@ export default function LoginPage() {
               )}
 
               <p className="mt-6 text-center text-sm text-ink-500">
-                {mode === "signin" ? "New to NEXORA? " : "Already have an account? "}
+                {mode === "signin" ? "New to NEXORA? " : mode === "forgot" ? "Remembered it? " : "Already have an account? "}
                 <button
                   className="font-semibold text-brand-600"
                   onClick={() => {

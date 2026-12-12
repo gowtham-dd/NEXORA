@@ -107,6 +107,35 @@ export async function sendMagicLink(email: string) {
   if (error) throw new Error(error.message);
 }
 
+/** Step 1 of "forgot password": Supabase emails a one-time link that opens /reset-password. */
+export async function sendPasswordReset(email: string) {
+  const sb = supabase();
+  if (!sb) throw new Error("Password reset by email needs Supabase to be configured");
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` });
+  if (error) throw new Error(error.message);
+}
+
+/** Step 2: with the recovery session from that link (or while signed in), set a new password. */
+export async function updatePassword(password: string) {
+  const sb = supabase();
+  if (!sb) throw new Error("Changing passwords needs Supabase to be configured");
+  const { data, error } = await sb.auth.updateUser({ password });
+  if (error) throw new Error(error.message);
+  if (data.user) {
+    const { data: s } = await sb.auth.getSession();
+    setToken(s.session?.access_token || "");
+  }
+}
+
+/** Rules shown to the user and enforced before calling Supabase. */
+export function passwordProblems(pw: string): string[] {
+  const out: string[] = [];
+  if (pw.length < 8) out.push("at least 8 characters");
+  if (!/[a-z]/.test(pw) || !/[A-Z]/.test(pw)) out.push("upper and lower case letters");
+  if (!/\d/.test(pw)) out.push("a number");
+  return out;
+}
+
 export async function signOut() {
   await supabase()?.auth.signOut();
   setToken("");

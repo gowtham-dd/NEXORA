@@ -36,6 +36,29 @@ with no setup.
 How it fits together: the browser signs in with Supabase and sends the access token to the API. The API checks the
 token and, on a user's first sign-in, creates their workspace from the business name entered at sign-up.
 
+### Emails: sign-up confirmation, magic link, password reset
+
+The site uses Supabase Auth for every account email. The flows:
+- **Forgot password:** `/login` → *Forgot password?* → email → link opens `/reset-password` → new password
+  (8+ chars, upper + lower case, a number) → signed in. Links work once and expire after 1 hour; an expired or
+  reused link shows *Link not valid* with a button to send a new one. The confirmation never reveals whether
+  an account exists for that email.
+- **Change password while signed in:** key icon in the console header → `/reset-password`.
+
+Supabase setup (Authentication):
+1. **URL Configuration → Redirect URLs** must contain, for every place the site runs:
+   `https://<your-site>/app`, `https://<your-site>/reset-password` (and the `http://localhost:3000/...` pair for dev).
+   Supabase silently falls back to the Site URL if a redirect isn't listed.
+2. **Emails → SMTP Settings → custom SMTP (needed for real users).** Supabase's built-in sender is only for
+   testing: it delivers **only to members of your Supabase organization** and allows **2 emails per hour**.
+   Easiest free options:
+   - **Gmail**: turn on 2-step verification, create an *App password* (Google Account → Security → App passwords),
+     then host `smtp.gmail.com`, port `587`, user = your Gmail address, password = the 16-character app password,
+     sender = the same Gmail address. About 500 emails/day.
+   - **Resend / Brevo**: free tiers, better deliverability, need a domain you can add DNS records to.
+   After saving, raise **Rate Limits → Emails sent per hour** (e.g. 30).
+3. Optional: **Emails → Templates → Reset Password**, edit the subject/text (keep `{{ .ConfirmationURL }}`).
+
 ## 2. Live phone call test
 
 The voice model that works with this project's Google Cloud project is **`gemini-live-2.5-flash` on Vertex AI**

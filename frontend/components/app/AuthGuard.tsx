@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Loader2, LogOut } from "lucide-react";
+import Link from "next/link";
+import { KeyRound, Loader2, LogOut } from "lucide-react";
 import { api, ApiError, tokenSecondsLeft } from "@/lib/api";
 import { signOut, supabaseEnabled, syncSession } from "@/lib/auth";
 
@@ -94,6 +95,16 @@ export function UserMenu() {
       <span className="grid h-9 w-9 place-items-center rounded-full bg-ink-900 text-sm font-semibold uppercase text-paper">
         {(me?.name || me?.email || "?").slice(0, 1)}
       </span>
+      {supabaseEnabled && (
+        <Link
+          href="/reset-password"
+          className="rounded-xl p-2 text-ink-500 hover:bg-slate-100 hover:text-ink-900"
+          aria-label="Change password"
+          title="Change password"
+        >
+          <KeyRound className="h-4 w-4" />
+        </Link>
+      )}
       <button
         onClick={async () => {
           await signOut();
