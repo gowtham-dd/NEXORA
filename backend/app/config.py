@@ -20,6 +20,9 @@ class Settings(BaseSettings):
     # New projects sign with asymmetric keys (verified via JWKS); legacy projects use SUPABASE_JWT_SECRET (HS256).
     supabase_url: str = ""
     supabase_jwt_secret: str = ""
+    # Local email/password accounts (/auth/register, /auth/login). Default: on only when Supabase is NOT configured,
+    # so the hosted service can't be used to create unverified accounts. Set true explicitly for local demos.
+    local_auth_enabled: bool | None = None
     fernet_key: str = ""  # generate: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 
     # LLM Backend: vertex (primary billed project) or gemini (API key)
@@ -84,7 +87,13 @@ class Settings(BaseSettings):
             out.append("CORS_ORIGINS must list only your real frontend URL(s)")
         if not self.public_base_url.startswith("https://"):
             out.append("PUBLIC_BASE_URL must be the public https:// URL of this API")
+        if self.supabase_enabled and self.local_auth_enabled:
+            out.append("LOCAL_AUTH_ENABLED must be off when Supabase handles accounts (unverified sign-ups)")
         return out
+
+    @property
+    def local_auth(self) -> bool:
+        return self.local_auth_enabled if self.local_auth_enabled is not None else not self.supabase_enabled
 
     @property
     def is_production(self) -> bool:

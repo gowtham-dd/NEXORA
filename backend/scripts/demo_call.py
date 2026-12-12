@@ -19,6 +19,11 @@ import sqlite3
 import sys
 from pathlib import Path
 
+import os
+
+# This script signs in with a local demo account even where Supabase handles the website's logins
+os.environ.setdefault("LOCAL_AUTH_ENABLED", "true")
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "demo_dbs"))

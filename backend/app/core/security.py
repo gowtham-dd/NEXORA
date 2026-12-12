@@ -78,6 +78,8 @@ def _supabase_claims(token: str) -> dict | None:
         return None
     try:
         alg = jwt.get_unverified_header(token).get("alg", "")
+        if alg not in ("HS256", "ES256", "RS256"):
+            return None  # never "none" or unexpected algorithms
         if alg == "HS256":
             if not s.supabase_jwt_secret:
                 return None
@@ -88,9 +90,14 @@ def _supabase_claims(token: str) -> dict | None:
             if _jwks_client is None:
                 _jwks_client = jwt.PyJWKClient(f"{s.supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json")
             key = _jwks_client.get_signing_key_from_jwt(token).key
-        if alg not in ("HS256", "ES256", "RS256"):
+        decode_kwargs: dict = {"algorithms": [alg], "audience": "authenticated", "options": {"require": ["exp", "sub"]}, "leeway": 10}
+        if s.supabase_url:
+            decode_kwargs["issuer"] = f"{s.supabase_url.rstrip('/')}/auth/v1"  # only tokens from OUR project
+        claims = jwt.decode(token, key, **decode_kwargs)
+        # signed-in, non-anonymous users only (anonymous sign-ins have no verified email)
+        if claims.get("role") not in (None, "authenticated") or claims.get("is_anonymous"):
             return None
-        return jwt.decode(token, key, algorithms=[alg], audience="authenticated", options={"require": ["exp", "sub"]}, leeway=10)
+        return claims
     except jwt.ExpiredSignatureError:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expired, please sign in again") from None
     except jwt.PyJWTError:
@@ -104,14 +111,21 @@ def _tenant_for_supabase_user(db: Session, claims: dict):
     email = str(claims.get("email") or "").lower()
     if not email:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Supabase token has no email")
+    owner = f"supabase:{claims.get('sub', '')}"
     tenant = db.query(Tenant).filter_by(email=email).first()
+    if tenant is not None and tenant.password_hash != owner:
+        # Supabase has verified this email. A workspace with the same email that was created another way (a local
+        # password account, or a deleted-and-recreated Supabase user) now belongs to this verified owner: the old
+        # credential is revoked so nobody who pre-registered the address keeps access.
+        tenant.password_hash = owner
+        db.commit()
     if tenant is None:
         meta = claims.get("user_metadata") or {}
         tenant = Tenant(
             name=str(meta.get("org_name") or email.split("@")[0])[:200],
             business_type=str(meta.get("business_type") or "")[:100],
             email=email,
-            password_hash=f"supabase:{claims.get('sub', '')}",
+            password_hash=owner,
             credit_limit_usd=get_settings().default_tenant_credit_limit_usd,
         )
         db.add(tenant)

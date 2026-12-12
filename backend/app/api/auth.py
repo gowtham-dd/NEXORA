@@ -24,8 +24,14 @@ def tenant_out(t: Tenant) -> dict:
     }
 
 
+def _local_auth_only() -> None:
+    if not get_settings().local_auth:
+        raise HTTPException(403, "Sign in through the NEXORA website (accounts are managed by Supabase).")
+
+
 @router.post("/register", status_code=201)
 def register(body: RegisterIn, db: Session = Depends(get_db)):
+    _local_auth_only()
     if db.query(Tenant).filter_by(email=body.email.lower()).first():
         raise HTTPException(409, "An account with this email already exists")
     t = Tenant(
@@ -42,6 +48,7 @@ def register(body: RegisterIn, db: Session = Depends(get_db)):
 
 @router.post("/login")
 def login(body: LoginIn, db: Session = Depends(get_db)):
+    _local_auth_only()
     t = db.query(Tenant).filter_by(email=body.email.lower()).first()
     if not t or not verify_password(body.password, t.password_hash):
         raise HTTPException(401, "Wrong email or password")

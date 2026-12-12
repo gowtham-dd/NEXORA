@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronDown, Loader2, LogOut, UserRound } from "lucide-react";
 import { api, ApiError, tokenSecondsLeft } from "@/lib/api";
-import { signOut, supabaseEnabled, syncSession } from "@/lib/auth";
+import { sessionUser, signOut, supabaseEnabled, syncSession } from "@/lib/auth";
 
 export type Me = {
   id: string;
@@ -40,7 +40,10 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
         await signOut();
         router.replace(`/login?expired=1&next=${encodeURIComponent(path)}`);
       } else {
-        setState("ok"); // backend unreachable: let pages show their own errors
+        // backend unreachable: still show who is signed in (from the Supabase session), pages show their own errors
+        const u = await sessionUser();
+        if (u) setMe((prev) => prev ?? { id: "", name: u.name, email: u.email, business_type: "", paused: false, credit_limit_usd: 0 });
+        setState("ok");
       }
     }
   }, [router, path]);
@@ -157,7 +160,6 @@ export function UserMenu() {
 
 /** Asks before ending the session. `everywhere` also revokes sessions on other devices (Supabase). */
 export function SignOutDialog({ onClose, everywhere = false }: { onClose: () => void; everywhere?: boolean }) {
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
@@ -200,7 +202,7 @@ export function SignOutDialog({ onClose, everywhere = false }: { onClose: () => 
             onClick={async () => {
               setBusy(true);
               await signOut(everywhere);
-              router.replace("/login?signedout=1");
+              window.location.replace("/login?signedout=1"); // full reload: no state from the old session survives
             }}
             className="flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
           >

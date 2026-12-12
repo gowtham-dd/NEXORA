@@ -136,7 +136,29 @@ export function passwordProblems(pw: string): string[] {
   return out;
 }
 
+/** The signed-in Supabase user (from the local session, no network), for showing identity even if the API is down. */
+export async function sessionUser(): Promise<{ email: string; name: string } | null> {
+  const sb = supabase();
+  if (!sb) return null;
+  const { data } = await sb.auth.getSession();
+  const u = data.session?.user;
+  if (!u) return null;
+  const meta = (u.user_metadata || {}) as { org_name?: string };
+  return { email: u.email || "", name: meta.org_name || (u.email || "").split("@")[0] };
+}
+
+/**
+ * Always ends the session, even if Supabase is slow or unreachable: the server-side revoke gets 3 s,
+ * then every local trace (Supabase session + our mirrored token) is removed regardless.
+ */
 export async function signOut(everywhere = false) {
-  await supabase()?.auth.signOut({ scope: everywhere ? "global" : "local" });
+  const sb = supabase();
+  if (sb) {
+    await Promise.race([
+      sb.auth.signOut({ scope: everywhere ? "global" : "local" }).catch(() => undefined),
+      new Promise((r) => setTimeout(r, 3000)),
+    ]);
+    for (const k of Object.keys(localStorage)) if (k.startsWith("sb-") && k.includes("-auth-token")) localStorage.removeItem(k);
+  }
   setToken("");
 }

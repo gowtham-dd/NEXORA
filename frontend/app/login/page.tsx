@@ -27,6 +27,7 @@ export default function LoginPage() {
 
   const [expiredNote, setExpiredNote] = useState(false);
   const [signedOutNote, setSignedOutNote] = useState(false);
+  const [linkError, setLinkError] = useState("");
   const [next, setNext] = useState("/app");
 
   // Read ?expired=1&next=/app/... after mount (no search params during prerender).
@@ -38,12 +39,21 @@ export default function LoginPage() {
     if (/^\/app(\/[\w-]*)*$/.test(n)) setNext(n);
     setExpiredNote(q.get("expired") === "1");
     setSignedOutNote(q.get("signedout") === "1");
+    setLinkError((q.get("linkerror") || "").slice(0, 200));
     if (q.get("forgot") === "1" && supabaseEnabled) setMode("forgot");
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
 
   // Already signed in (or just returned from Google / an email link)? Go straight to the console.
-  useEffect(() => syncSession((ok) => ok && router.replace(next)), [router, next]);
+  useEffect(
+    () =>
+      syncSession((ok) => {
+        if (!ok) return;
+        if (new URLSearchParams(window.location.hash.slice(1)).get("type") === "recovery") return; // AuthLinkRouter handles it
+        router.replace(next);
+      }),
+    [router, next],
+  );
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -109,6 +119,11 @@ export default function LoginPage() {
                   <>Create your <span className="accent-word">workspace</span></>
                 )}
               </h1>
+              {linkError && (
+                <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                  {linkError}. Request a new link below.
+                </p>
+              )}
               {signedOutNote && mode === "signin" && (
                 <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
                   You&apos;ve been signed out.
