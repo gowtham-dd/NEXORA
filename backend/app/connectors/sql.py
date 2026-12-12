@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import create_engine, inspect, text
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -30,6 +30,22 @@ def _normalize_url(url: str) -> str:
     return url
 
 
+def guard_transactions(engine: Engine, timeout_ms: int, read_only: bool) -> None:
+    """Per-transaction limits, set at the start of every transaction.
+
+    Startup options (`options=-c statement_timeout=...`) are rejected by connection poolers such as Neon's
+    and Supabase's PgBouncer, so the limits are applied with transaction-scoped SET commands instead,
+    which behave the same with or without a pooler.
+    """
+
+    @event.listens_for(engine, "begin")
+    def _limits(conn):  # noqa: ANN001
+        if read_only:
+            # Defence in depth: the read-only database user already blocks writes.
+            conn.exec_driver_sql("SET TRANSACTION READ ONLY")
+        conn.exec_driver_sql(f"SET LOCAL statement_timeout = {int(timeout_ms)}")
+
+
 class SqlConnector(Connector):
     def __init__(self, url: str):
         self.url = _normalize_url(url)
@@ -37,15 +53,13 @@ class SqlConnector(Connector):
         self.db_type = self.dialect
         timeout_ms = get_settings().query_timeout_seconds * 1000
         if self.dialect == "postgres":
-            connect_args = {
-                "connect_timeout": 5,
-                # Defence in depth: the read-only user already blocks writes.
-                "options": f"-c statement_timeout={timeout_ms} -c default_transaction_read_only=on",
-            }
+            connect_args = {"connect_timeout": 5}
         else:
             connect_args = {"timeout": 5, "check_same_thread": False}
         pool = {"pool_size": 2, "max_overflow": 2} if self.dialect == "postgres" else {}
         self.engine: Engine = create_engine(self.url, connect_args=connect_args, pool_pre_ping=True, **pool)
+        if self.dialect == "postgres":
+            guard_transactions(self.engine, timeout_ms, read_only=True)
 
     # -- helpers -------------------------------------------------------------
     def _q(self, ident: str) -> str:

@@ -12,7 +12,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.config import get_settings
 from app.connectors import ConnectorError, detect_db_type
-from app.connectors.sql import _normalize_url
+from app.connectors.sql import _normalize_url, guard_transactions
 
 
 def _engine(url: str):
@@ -20,7 +20,9 @@ def _engine(url: str):
     url = _normalize_url(url)
     if url.startswith("sqlite"):
         return create_engine(url, connect_args={"timeout": 5})
-    return create_engine(url, connect_args={"connect_timeout": 5, "options": f"-c statement_timeout={timeout_ms}"})
+    eng = create_engine(url, connect_args={"connect_timeout": 5})
+    guard_transactions(eng, timeout_ms, read_only=False)  # this one inserts the agent's records
+    return eng
 
 
 def inspect_target(url: str, table: str) -> dict[str, Any]:
