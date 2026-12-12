@@ -37,11 +37,27 @@ const securityHeaders = [
   ...(isDev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" }]),
 ];
 
+// One canonical address. Sessions are stored per origin, so a login made on one Vercel URL
+// (deployment / branch alias) is invisible on another: send every other host to this one.
+const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || "").replace(/\/$/, "");
+const siteHost = siteUrl ? new URL(siteUrl).host : "";
+
 const nextConfig: NextConfig = {
   output: "standalone", // small self-contained server for the Docker image (Vercel ignores it)
   poweredByHeader: false,
   cacheComponents: true,
   partialPrefetching: true,
+  async redirects() {
+    if (!siteHost) return [];
+    return [
+      {
+        source: "/:path*",
+        missing: [{ type: "host", value: siteHost.replace(/\./g, "\\.") }],
+        destination: `${siteUrl}/:path*`,
+        permanent: false,
+      },
+    ];
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

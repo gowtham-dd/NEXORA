@@ -127,7 +127,8 @@ Vertex AI with the key supplied as an environment variable.
 1. Vercel → **Add New → Project** → import the repo → **Root Directory** `frontend` (framework: Next.js, defaults are fine).
 2. **Environment Variables** (Production):
    `NEXT_PUBLIC_API_URL` = your Render URL · `NEXT_PUBLIC_SUPABASE_URL` = `https://fwybketygzqwdqsuenqf.supabase.co` ·
-   `NEXT_PUBLIC_SUPABASE_ANON_KEY` = your publishable key · `NEXT_PUBLIC_SUPABASE_GOOGLE` / `_GITHUB` = `false` (or `true` once enabled).
+   `NEXT_PUBLIC_SUPABASE_ANON_KEY` = your publishable key · `NEXT_PUBLIC_SITE_URL` = your main Vercel URL
+   (every other Vercel address redirects there, so users never end up with two separate logins) · `NEXT_PUBLIC_SUPABASE_GOOGLE` / `_GITHUB` = `false` (or `true` once enabled).
    These are baked in at build time: **redeploy** after changing them.
 3. Deploy, then put the Vercel URL into Render's `CORS_ORIGINS` and Supabase → Authentication → URL Configuration
    (Site URL = Vercel URL, Redirect URLs += `https://<vercel-url>/app`).
