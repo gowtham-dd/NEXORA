@@ -85,3 +85,53 @@ export type ChatEvent = { who: "tool" | "system"; text: string };
 
 /** POST /chat */
 export type ChatResponse = { session_id: string; reply: string; verified: boolean; events: ChatEvent[] };
+
+// ---------------------------------------------------------------- discovery (GET /discovery and /discovery/relationships*)
+
+export type DiscoveryField = {
+  name: string;
+  type?: string;
+  primary_key?: boolean;
+  pii?: string | null;
+  unique_in_sample?: boolean;
+  pattern?: string | null;
+  enum?: boolean;
+};
+
+export type DiscoveryObject = { name: string; row_count: number | null; fields: DiscoveryField[] };
+
+export type RelationshipStatus = "accepted" | "review" | "rejected";
+export type RelationshipSource = "declared" | "inferred" | "ai" | "user";
+
+/** `from_*` is the child column that references; `to_*` is the parent key. */
+export type Relationship = {
+  id: string;
+  from_object: string;
+  from_field: string;
+  to_object: string;
+  to_field: string;
+  overlap: number;
+  evidence: string;
+  status: RelationshipStatus;
+  source?: RelationshipSource;
+};
+
+export type RelationshipDraft = Pick<Relationship, "from_object" | "from_field" | "to_object" | "to_field">;
+
+/** POST /discovery/relationships/check (dry run, nothing saved). */
+export type RelationshipCheck = {
+  overlap: number;
+  child_distinct: number;
+  matched: number;
+  verdict: "strong" | "partial" | "weak" | "none";
+  examples_matched: string[];
+  examples_unmatched: string[];
+  warnings: string[];
+};
+
+/** POST / PATCH / DELETE /discovery/relationships[/{id}] */
+export type RelationshipMutation = {
+  relationships: Relationship[];
+  blueprint_version: number;
+  blueprint_status: "draft" | "active";
+};

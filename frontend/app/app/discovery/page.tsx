@@ -19,20 +19,11 @@ import {
   UserRound,
 } from "lucide-react";
 import { Badge, Card, CardHeader, PageHeader, btn } from "@/components/app/ui";
+import RelationshipEditor from "@/components/app/RelationshipEditor";
 import { ApiError, api } from "@/lib/api";
+import type { DiscoveryObject, Relationship, RelationshipMutation } from "@/lib/types";
 
 // ---------------------------------------------------------------- backend shapes (backend/app/api/setup.py, discovery/service.py)
-type Field = { name: string; type?: string; pii?: string | null; primary_key?: boolean; enum?: boolean };
-type Obj = { name: string; row_count: number | null; fields: Field[] };
-type Rel = {
-  from_object: string;
-  from_field: string;
-  to_object: string;
-  to_field: string;
-  overlap: number;
-  evidence: string;
-  status: "accepted" | "review" | "rejected";
-};
 type Identity = { object: string; key: string | null; phone_field: string | null; name_field: string | null } | null;
 type Discovery = {
   blueprint_id: string;
@@ -40,8 +31,8 @@ type Discovery = {
   status: string;
   business: { type: string; summary: string } | null;
   identity: Identity;
-  objects: Obj[];
-  relationships: Rel[];
+  objects: DiscoveryObject[];
+  relationships: Relationship[];
   enum_meanings: Record<string, Record<string, { meaning?: string; confidence?: number; confirmed?: boolean }>>;
 };
 type JobResult = {
@@ -202,6 +193,12 @@ export default function DiscoveryPage() {
     }
   }
 
+  const onRelationshipsChange = useCallback((m: RelationshipMutation) => {
+    setDisc((d) => (d ? { ...d, relationships: m.relationships, version: m.blueprint_version ?? d.version, status: m.blueprint_status ?? d.status } : d));
+    // deciding a link in the graph answers its pending question on the server: refresh the list
+    api<Confirmation[]>("/confirmations").then(setQuestions).catch(() => undefined);
+  }, []);
+
   const running = job?.status === "queued" || job?.status === "running";
   const remaining = questions.filter((q) => !q.answer).length;
   const unit = conn?.db_type === "mongo" ? "Collections" : "Tables";
@@ -334,7 +331,15 @@ export default function DiscoveryPage() {
         </Card>
       )}
 
-      {!loading && conn?.connected && disc && <Results disc={disc} unit={unit} remaining={remaining} />}
+      {!loading && conn?.connected && disc && (
+        <Results
+          disc={disc}
+          unit={unit}
+          remaining={remaining}
+          onRelationshipsChange={onRelationshipsChange}
+          onUnauthorized={() => setNeedsLogin(true)}
+        />
+      )}
 
       {!loading && conn?.connected && disc && (
         <Card>
@@ -455,7 +460,19 @@ function phaseDetail(key: string, fallback: string, r?: Partial<JobResult>): str
 }
 
 // ---------------------------------------------------------------- results
-function Results({ disc, unit, remaining }: { disc: Discovery; unit: string; remaining: number }) {
+function Results({
+  disc,
+  unit,
+  remaining,
+  onRelationshipsChange,
+  onUnauthorized,
+}: {
+  disc: Discovery;
+  unit: string;
+  remaining: number;
+  onRelationshipsChange: (m: RelationshipMutation) => void;
+  onUnauthorized: () => void;
+}) {
   const rels = disc.relationships;
   const accepted = rels.filter((r) => r.status === "accepted").length;
   const piiFields = disc.objects.reduce((n, o) => n + o.fields.filter((f) => f.pii).length, 0);
@@ -512,50 +529,18 @@ function Results({ disc, unit, remaining }: { disc: Discovery; unit: string; rem
         </Card>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-        <Card>
-          <CardHeader title="Inferred relationships" subtitle="Proven by checking real values, not just names" />
-          {rels.length === 0 ? (
-            <p className="px-5 py-6 text-sm text-ink-500">No links between {unit.toLowerCase()} were found.</p>
-          ) : (
-            <>
-              <RelGraph objects={disc.objects} rels={rels} />
-              <ul className="divide-y divide-slate-100 border-t border-slate-100">
-                {rels.map((r) => {
-                  const pct = Math.round(r.overlap * 100);
-                  return (
-                    <li key={`${r.from_object}.${r.from_field}->${r.to_object}.${r.to_field}`} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
-                      <div className="flex flex-1 flex-wrap items-center gap-2 font-mono text-[12.5px]">
-                        <span className="rounded-md bg-slate-100 px-2 py-1">
-                          {r.from_object}.{r.from_field}
-                        </span>
-                        <ArrowRight className="h-3.5 w-3.5 text-ink-500" />
-                        <span className="rounded-md bg-slate-100 px-2 py-1">
-                          {r.to_object}.{r.to_field}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <div className="w-28">
-                          <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
-                            <div className={`h-full rounded-full ${pct >= 95 ? "bg-emerald-500" : pct >= 80 ? "bg-amber-400" : "bg-rose-400"}`} style={{ width: `${pct}%` }} />
-                          </div>
-                          <p className="mt-1 text-[11px] text-ink-500" title={r.evidence}>
-                            {pct}% · {r.evidence}
-                          </p>
-                        </div>
-                        <Badge tone={r.status === "accepted" ? "green" : r.status === "review" ? "amber" : "gray"}>
-                          {r.status === "accepted" ? "Accepted" : r.status === "review" ? "Review" : "Rejected"}
-                        </Badge>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>
-          )}
-        </Card>
+      <RelationshipEditor
+        blueprintId={disc.blueprint_id}
+        blueprintStatus={disc.status}
+        objects={disc.objects}
+        relationships={rels}
+        unit={unit}
+        onChange={onRelationshipsChange}
+        onUnauthorized={onUnauthorized}
+      />
 
-        <div className="space-y-6">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="contents">
           <Card>
             <CardHeader title={unit} subtitle="Read through your read-only user" />
             {disc.objects.length === 0 ? (
@@ -613,97 +598,5 @@ function Results({ disc, unit, remaining }: { disc: Discovery; unit: string; rem
         </div>
       </div>
     </>
-  );
-}
-
-// ---------------------------------------------------------------- relationship graph (SVG, laid out on an ellipse)
-function RelGraph({ objects, rels }: { objects: Obj[]; rels: Rel[] }) {
-  const linked = new Set(rels.flatMap((r) => [r.from_object, r.to_object]));
-  const names = objects.map((o) => o.name).filter((n) => linked.has(n));
-  for (const n of linked) if (!names.includes(n)) names.push(n);
-  if (names.length < 2) return null;
-
-  const W = 640;
-  const H = 300;
-  const cx = W / 2;
-  const cy = H / 2;
-  const rx = names.length <= 3 ? 190 : 235;
-  const ry = names.length <= 3 ? 80 : 105;
-  const BOX_H = 28;
-  const pos = new Map(
-    names.map((n, i) => {
-      const a = -Math.PI / 2 + (2 * Math.PI * i) / names.length;
-      const w = Math.min(150, 20 + n.length * 7.2);
-      return [n, { x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a), w }];
-    }),
-  );
-
-  // Clip a segment end to the target box so the arrow head is visible.
-  const clip = (from: { x: number; y: number }, to: { x: number; y: number; w: number }) => {
-    const dx = to.x - from.x;
-    const dy = to.y - from.y;
-    const f = Math.min(dx ? to.w / 2 / Math.abs(dx) : Infinity, dy ? BOX_H / 2 / Math.abs(dy) : Infinity);
-    return { x: to.x - dx * (f + 0.02), y: to.y - dy * (f + 0.02) };
-  };
-
-  const stroke = { accepted: "#10b981", review: "#f59e0b", rejected: "#cbd5e1" } as const;
-
-  return (
-    <div className="px-3 pt-3">
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Relationship graph">
-        <defs>
-          {(Object.keys(stroke) as (keyof typeof stroke)[]).map((k) => (
-            <marker key={k} id={`arrow-${k}`} viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-              <path d="M0,0 L10,5 L0,10 z" fill={stroke[k]} />
-            </marker>
-          ))}
-        </defs>
-        {rels.map((r) => {
-          const a = pos.get(r.from_object);
-          const b = pos.get(r.to_object);
-          if (!a || !b || a === b) return null;
-          const start = clip(b, a);
-          const end = clip(a, b);
-          return (
-            <g key={`${r.from_object}.${r.from_field}->${r.to_object}.${r.to_field}`}>
-              <title>{`${r.from_object}.${r.from_field} → ${r.to_object}.${r.to_field} (${Math.round(r.overlap * 100)}% match, ${r.status})`}</title>
-              <line
-                x1={start.x}
-                y1={start.y}
-                x2={end.x}
-                y2={end.y}
-                stroke={stroke[r.status] ?? stroke.rejected}
-                strokeWidth={1 + 2 * r.overlap}
-                strokeDasharray={r.status === "accepted" ? undefined : r.status === "review" ? "6 4" : "2 4"}
-                markerEnd={`url(#arrow-${r.status in stroke ? r.status : "rejected"})`}
-              />
-            </g>
-          );
-        })}
-        {names.map((n) => {
-          const p = pos.get(n)!;
-          return (
-            <g key={n}>
-              <rect x={p.x - p.w / 2} y={p.y - BOX_H / 2} width={p.w} height={BOX_H} rx={8} fill="#ffffff" stroke="#1c1917" strokeOpacity={0.18} />
-              <text x={p.x} y={p.y + 4} textAnchor="middle" className="fill-ink-900 font-mono" fontSize={12}>
-                {n}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-      <div className="flex flex-wrap gap-4 px-2 pb-3 text-[11px] text-ink-500">
-        <span className="flex items-center gap-1.5">
-          <span className="h-0.5 w-5 bg-emerald-500" /> Accepted
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-0.5 w-5 border-t-2 border-dashed border-amber-500" /> Needs review
-        </span>
-        <span className="flex items-center gap-1.5">
-          <span className="h-0.5 w-5 border-t-2 border-dotted border-slate-300" /> Rejected
-        </span>
-        <span>Thicker line = stronger value match</span>
-      </div>
-    </div>
   );
 }

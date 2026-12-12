@@ -127,7 +127,14 @@ class MongoConnector(Connector):
         return [json_safe(flatten(d)) for d in self._raw_sample(name, n)]
 
     def distinct_values(self, name: str, field: str, limit: int = 1000) -> list[Any]:
-        pipeline = [
+        # $unwind every array along the dotted path, so orders.items.sku yields single SKUs, not lists of them
+        pipeline: list[dict[str, Any]] = []
+        parts = field.split(".")
+        for i in range(1, len(parts)):
+            prefix = ".".join(parts[:i])
+            pipeline.append({"$unwind": {"path": f"${prefix}", "preserveNullAndEmptyArrays": False}})
+        pipeline += [
+            {"$unwind": {"path": f"${field}", "preserveNullAndEmptyArrays": False}},
             {"$match": {field: {"$exists": True, "$ne": None}}},
             {"$group": {"_id": f"${field}"}},
             {"$limit": limit},

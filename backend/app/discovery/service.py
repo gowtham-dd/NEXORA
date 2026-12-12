@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.connectors import connector_for_tenant
 from app.discovery.profile import profile_database, schema_hash
-from app.discovery.relationships import infer_relationships
+from app.discovery.relationships import infer_relationships, with_ids
 from app.discovery.semantic import CONFIDENT, run_semantics
 from app.models import Blueprint, Confirmation, Job
 
@@ -29,7 +29,7 @@ def run_discovery(db: Session, tenant_id: str, job_id: str) -> None:
         _progress(db, job, "structure")
         profile = profile_database(conn)
         _progress(db, job, "profiling")
-        rels = infer_relationships(conn, profile["objects"])
+        rels = infer_relationships(conn, profile["objects"], db=db, tenant_id=tenant_id)
         _progress(db, job, "relationships")
         _progress(db, job, "pii_masking")
         sem = run_semantics(profile, rels, db=db, tenant_id=tenant_id)
@@ -107,7 +107,7 @@ def _create_confirmations(db: Session, tenant_id: str, bp: Blueprint, discovery:
             continue
         db.add(Confirmation(
             tenant_id=tenant_id, blueprint_id=bp.id, kind="relationship",
-            target={"index": i},
+            target={"index": i, "id": r.get("id")},
             question=f"Is {r['from_object']}.{r['from_field']} a reference to {r['to_object']}.{r['to_field']}?",
             context=f"{round(r['overlap'] * 100)}% of values match",
             options=["Yes, link them", "No, unrelated"],
@@ -127,9 +127,40 @@ def apply_confirmation(db: Session, c: Confirmation, answer: str) -> None:
         meanings[c.target["value"]] = {"meaning": answer, "confidence": 1.0, "confirmed": True}
         disc["enum_meanings"] = {**disc["enum_meanings"], c.target["field"]: meanings}
     elif c.kind == "relationship":
-        rels = [dict(r) for r in disc["relationships"]]
-        rels[c.target["index"]]["status"] = "accepted" if answer.lower().startswith("yes") else "rejected"
+        rels = with_ids(disc["relationships"])
+        idx = next((i for i, r in enumerate(rels) if r["id"] == c.target.get("id")), None)
+        if idx is None and c.target.get("id") is None and 0 <= c.target.get("index", -1) < len(rels):
+            idx = c.target["index"]  # discoveries made before relationships had ids
+        if idx is not None:  # the link may have been deleted in the graph editor since
+            rels[idx]["status"] = "accepted" if answer.lower().startswith("yes") else "rejected"
         disc["relationships"] = rels
     bp.discovery = disc
     c.answer = answer
     db.commit()
+
+
+# -- relationship editing (graph editor) ---------------------------------------------------------------------------
+
+def editable_blueprint(db: Session, tenant_id: str) -> Blueprint:
+    """The draft to edit. Editing a published blueprint starts a new draft (publish again to apply it)."""
+    draft = db.query(Blueprint).filter_by(tenant_id=tenant_id, status="draft").order_by(Blueprint.version.desc()).first()
+    if draft:
+        return draft
+    active = db.query(Blueprint).filter_by(tenant_id=tenant_id, status="active").first()
+    if not active:
+        raise LookupError("Run discovery first")
+    return _new_draft(db, tenant_id, dict(active.discovery))
+
+
+def save_relationships(db: Session, bp: Blueprint, rels: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    rels = with_ids(rels)
+    bp.discovery = {**bp.discovery, "relationships": rels}
+    db.commit()
+    return rels
+
+
+def settle_relationship_question(db: Session, bp: Blueprint, rid: str, answer: str) -> None:
+    """A link the user decided in the graph no longer needs its 'is this a reference?' question."""
+    for c in db.query(Confirmation).filter_by(blueprint_id=bp.id, kind="relationship", answer=None):
+        if c.target.get("id") == rid:
+            c.answer = answer

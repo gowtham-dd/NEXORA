@@ -27,6 +27,18 @@ class ConnectionIn(BaseModel):
     url: str = Field(min_length=8)
 
 
+class RelationshipIn(BaseModel):
+    from_object: str = Field(min_length=1, max_length=200)
+    from_field: str = Field(min_length=1, max_length=200)
+    to_object: str = Field(min_length=1, max_length=200)
+    to_field: str = Field(min_length=1, max_length=200)
+
+
+class RelationshipEdit(BaseModel):
+    status: Literal["accepted", "rejected", "review"] | None = None
+    reverse: bool = False
+
+
 class AnswerIn(BaseModel):
     answer: str = Field(min_length=1, max_length=200)
 
