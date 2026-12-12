@@ -138,6 +138,16 @@ Owners: frontend and QA engineer, platform engineer.
 
 Collect metrics, test a third unseen database, record a backup video and rehearse the full demo at least five times.
 
+### Need to build: Large-schema scale (100+ tables)
+
+Current discovery and graph editing work cleanly for typical SMB/mid-size databases (~5–30 tables/collections). To reliably handle **100+ tables**, build:
+
+- **Schema chunking and batching for the AI pass:** Partition large schemas by table clusters/prefixes instead of truncating at 50k–60k characters, and remove the 30-join cap per LLM response.
+- **Parallel and indexed sampling:** Run `distinct_values` queries concurrently with bounded pools and index-friendly sampling so 1,000+ columns don't hit sequential latency or statement timeouts.
+- **Prioritized `MAX_VALUE_PAIRS` budget:** Replace the flat 400-pair cap with type/cardinality-prioritized pairing so un-hinted joins are still discovered on large schemas.
+- **Graph UI filtering and grouping:** Add table search, schema/domain grouping, and focus-neighborhood filtering in the relationship graph editor so 100+ nodes stay readable.
+- **Additional DB connectors:** Extend beyond PostgreSQL, SQLite, and MongoDB (e.g., MySQL, SQL Server).
+
 ### Team roles
 
 | Role | Owns | Key skills |
