@@ -16,6 +16,10 @@ export function getToken(): string {
   return typeof window === "undefined" ? "" : localStorage.getItem("nexora_token") || "";
 }
 
+export const OFFLINE_MESSAGE =
+  "Can't reach the NEXORA server. If it was idle it may be waking up (about a minute on free hosting): try again shortly. " +
+  "If this keeps happening, the server isn't allowing this website's address (check CORS_ORIGINS on the backend).";
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -24,16 +28,22 @@ export class ApiError extends Error {
 
 export async function api<T = unknown>(path: string, init: RequestInit & { json?: unknown } = {}): Promise<T> {
   const { json, headers, ...rest } = init;
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...rest,
-    method: rest.method || (json !== undefined ? "POST" : "GET"),
-    headers: {
-      ...(json !== undefined ? { "Content-Type": "application/json" } : {}),
-      ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}),
-      ...headers,
-    },
-    body: json !== undefined ? JSON.stringify(json) : rest.body,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...rest,
+      method: rest.method || (json !== undefined ? "POST" : "GET"),
+      headers: {
+        ...(json !== undefined ? { "Content-Type": "application/json" } : {}),
+        ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}),
+        ...headers,
+      },
+      body: json !== undefined ? JSON.stringify(json) : rest.body,
+    });
+  } catch {
+    // fetch() only throws when the request never got an HTTP answer
+    throw new ApiError(0, OFFLINE_MESSAGE);
+  }
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && typeof window !== "undefined" && getToken()) {
     // token expired or revoked: AuthGuard signs out and sends the user to /login

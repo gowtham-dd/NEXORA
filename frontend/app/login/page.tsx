@@ -26,6 +26,7 @@ export default function LoginPage() {
   const [resetSent, setResetSent] = useState(false);
 
   const [expiredNote, setExpiredNote] = useState(false);
+  const [signedOutNote, setSignedOutNote] = useState(false);
   const [next, setNext] = useState("/app");
 
   // Read ?expired=1&next=/app/... after mount (no search params during prerender).
@@ -36,6 +37,7 @@ export default function LoginPage() {
     /* eslint-disable react-hooks/set-state-in-effect -- one-time read of the URL after mount */
     if (/^\/app(\/[\w-]*)*$/.test(n)) setNext(n);
     setExpiredNote(q.get("expired") === "1");
+    setSignedOutNote(q.get("signedout") === "1");
     if (q.get("forgot") === "1" && supabaseEnabled) setMode("forgot");
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
@@ -107,6 +109,11 @@ export default function LoginPage() {
                   <>Create your <span className="accent-word">workspace</span></>
                 )}
               </h1>
+              {signedOutNote && mode === "signin" && (
+                <p className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                  You&apos;ve been signed out.
+                </p>
+              )}
               {expiredNote && mode === "signin" && (
                 <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
                   Your session expired. Please sign in again.

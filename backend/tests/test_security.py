@@ -134,3 +134,15 @@ def test_production_refuses_unsafe_settings(monkeypatch):
     monkeypatch.setattr(s, "fernet_key", "")
     problems = s.production_problems()
     assert any("JWT_SECRET" in p for p in problems) and any("FERNET_KEY" in p for p in problems)
+
+
+def test_profile_can_be_edited_but_not_email(client):
+    tok = _register(client, "profile@example.com")["token"]
+    r = client.patch("/auth/me", json={"name": "Sea Breeze Goa", "business_type": "hotel", "escalation_number": "+919876543210"}, headers=_bearer(tok))
+    assert r.status_code == 200, r.text
+    me = r.json()
+    assert me["name"] == "Sea Breeze Goa" and me["business_type"] == "hotel" and me["auth_provider"] == "local"
+    assert client.patch("/auth/me", json={"email": "evil@example.com"}, headers=_bearer(tok)).json()["email"] == "profile@example.com"
+    assert client.patch("/auth/me", json={"name": "x"}, headers=_bearer(tok)).status_code == 422
+    assert client.patch("/auth/me", json={"escalation_number": "12345"}, headers=_bearer(tok)).status_code == 422
+    assert client.patch("/auth/me", json={"name": "Nope"}).status_code == 401

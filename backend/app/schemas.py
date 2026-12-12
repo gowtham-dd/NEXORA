@@ -12,6 +12,12 @@ class RegisterIn(BaseModel):
     password: str = Field(min_length=8)
 
 
+class ProfileIn(BaseModel):
+    name: str | None = Field(default=None, min_length=2, max_length=200)
+    business_type: str | None = Field(default=None, max_length=100)
+    escalation_number: str | None = Field(default=None, pattern=r"^(\+\d{8,15})?$")
+
+
 class LoginIn(BaseModel):
     email: EmailStr
     password: str

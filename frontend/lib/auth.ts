@@ -136,7 +136,7 @@ export function passwordProblems(pw: string): string[] {
   return out;
 }
 
-export async function signOut() {
-  await supabase()?.auth.signOut();
+export async function signOut(everywhere = false) {
+  await supabase()?.auth.signOut({ scope: everywhere ? "global" : "local" });
   setToken("");
 }

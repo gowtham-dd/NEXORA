@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Gauge,
   SlidersHorizontal,
+  UserRound,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
 import { api } from "@/lib/api";
@@ -30,6 +31,8 @@ const nav = [
   { href: "/app/calls", label: "Calls", icon: PhoneCall },
   { href: "/app/credits", label: "Credits & usage", icon: Gauge },
   { href: "/app/security", label: "Security & audit", icon: ShieldCheck },
+  { section: "Account" },
+  { href: "/app/profile", label: "Profile & account", icon: UserRound },
 ] as const;
 
 type Num = { number: string; active: boolean };
@@ -48,7 +51,11 @@ export function Sidebar() {
         <Logo href="/" />
       </div>
 
-      <div className="mx-3 mb-4 flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5">
+      <Link
+        href="/app/profile"
+        title="Profile & account"
+        className="mx-3 mb-4 flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 transition hover:border-ink-900"
+      >
         <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-50 text-sm font-semibold uppercase text-brand-700">
           {(me?.name || "?").slice(0, 1)}
         </span>
@@ -56,7 +63,7 @@ export function Sidebar() {
           <span className="block truncate text-sm font-semibold">{me?.name ?? "Your workspace"}</span>
           <span className="block truncate text-[11px] capitalize text-ink-500">{me?.business_type || "Business"}</span>
         </span>
-      </div>
+      </Link>
 
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3">
         {nav.map((item, i) => {
