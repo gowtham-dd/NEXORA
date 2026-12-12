@@ -20,7 +20,12 @@ from app.connectors.base import (
     json_safe,
 )
 
-READ_ACTIONS = {"find", "listCollections", "listIndexes", "collStats", "dbStats", "killCursors"}
+# Exactly the actions of MongoDB's built-in `read` role (none of them change data). Anything else
+# (insert, update, remove, createIndex, dropCollection, ...) means the user can write and is refused.
+READ_ACTIONS = {
+    "find", "listCollections", "listIndexes", "collStats", "dbStats", "killCursors",
+    "changeStream", "dbHash", "listSearchIndexes", "planCacheRead",
+}
 
 
 def flatten(doc: dict[str, Any], prefix: str = "") -> dict[str, Any]:

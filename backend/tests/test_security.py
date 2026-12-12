@@ -146,3 +146,13 @@ def test_profile_can_be_edited_but_not_email(client):
     assert client.patch("/auth/me", json={"name": "x"}, headers=_bearer(tok)).status_code == 422
     assert client.patch("/auth/me", json={"escalation_number": "12345"}, headers=_bearer(tok)).status_code == 422
     assert client.patch("/auth/me", json={"name": "Nope"}).status_code == 401
+
+
+def test_mongo_builtin_read_role_is_read_only_but_writes_are_caught():
+    from app.connectors.mongo import READ_ACTIONS
+
+    builtin_read = {"changeStream", "collStats", "dbHash", "dbStats", "find", "killCursors",
+                    "listCollections", "listIndexes", "listSearchIndexes", "planCacheRead"}
+    assert builtin_read <= READ_ACTIONS
+    for write in ("insert", "update", "remove", "createIndex", "dropCollection", "createCollection", "renameCollectionSameDB"):
+        assert write not in READ_ACTIONS

@@ -57,13 +57,17 @@ def seed(url: str, customers: int = 300) -> None:
     db.payments.insert_many(payments)
     db.shipments.insert_many(shipments)
 
-    if "nexora_reader" not in [u["user"] for u in db.command("usersInfo")["users"]]:
-        db.command("createRole", "nexoraRead", roles=[], privileges=[
-            {"resource": {"db": db.name, "collection": ""}, "actions": ["listCollections", "listIndexes"]},
-            *[{"resource": {"db": db.name, "collection": c}, "actions": ["find"]}
-              for c in ("customers", "orders", "products", "payments", "shipments")],
-        ])
-        db.command("createUser", "nexora_reader", pwd="reader-pass", roles=["nexoraRead"])
+    try:
+        if "nexora_reader" not in [u["user"] for u in db.command("usersInfo")["users"]]:
+            db.command("createRole", "nexoraRead", roles=[], privileges=[
+                {"resource": {"db": db.name, "collection": ""}, "actions": ["listCollections", "listIndexes"]},
+                *[{"resource": {"db": db.name, "collection": c}, "actions": ["find"]}
+                  for c in ("customers", "orders", "products", "payments", "shipments")],
+            ])
+            db.command("createUser", "nexora_reader", pwd="reader-pass", roles=["nexoraRead"])
+    except Exception as e:  # noqa: BLE001  MongoDB Atlas only allows creating users in its web UI
+        print(f"Could not create the read-only user from code ({type(e).__name__}). On MongoDB Atlas, add it in "
+              f"Database Access: user 'nexora_reader', built-in role 'read' on database '{db.name}' only.")
     print(f"Seeded e-commerce database '{db.name}'")
 
 

@@ -1,3 +1,9 @@
 # Large generated media: keep out of git (hero frames live in frontend/public/hero-frames)
 *.mp4
 *.mov
+.neon
+.env.local
+
+# Neon CLI writes credentials here
+.env.local
+.env*.local
