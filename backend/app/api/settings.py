@@ -9,7 +9,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.connectors import ConnectorError, make_connector
+from app.connectors import ConnectorError, make_connector, scrub
 from app.core.crypto import decrypt, encrypt, redact_url
 from app.core.db import get_db
 from app.core.security import current_tenant
@@ -142,7 +142,7 @@ def put_write_database(body: WriteDatabaseIn, tenant: Tenant = Depends(current_t
     try:
         info = dbtarget.inspect_target(url, body.table)
     except ConnectorError as e:
-        raise HTTPException(400, f"Could not open the write table: {e}") from e
+        raise HTTPException(400, f"Could not open the write table: {scrub(str(e), url)}") from None
     if not info["exists"]:
         raise HTTPException(404, f"No table or collection named {body.table}. Found: {', '.join(info['objects'][:12])}")
     columns = info["columns"]

@@ -37,7 +37,8 @@ def run_tests(db: Session, conn: Connector, spec: ToolSpec, discovery: dict[str,
         t0 = time.perf_counter()
         try:
             out = execute(db, conn, spec, args, ctx, discovery, require_approved=False)
-            ms = int((time.perf_counter() - t0) * 1000)
+            # the executor's own timing: excludes writing the audit row to the (possibly remote) platform DB
+            ms = out["latency_ms"]
             latencies.append(ms)
             return out["rows"], None, ms
         except ToolError as e:

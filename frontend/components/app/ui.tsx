@@ -1,4 +1,4 @@
-import type { ToolStatus } from "@/lib/data";
+import type { ToolStatus } from "@/lib/types";
 
 export function PageHeader({
   title,
@@ -58,6 +58,8 @@ export const statusMeta: Record<ToolStatus, { label: string; tone: keyof typeof 
   passed: { label: "Awaiting approval", tone: "blue" },
   failed: { label: "Test failed", tone: "red" },
   needs_revalidation: { label: "Schema changed", tone: "amber" },
+  draft: { label: "Testing", tone: "gray" },
+  rejected: { label: "Rejected", tone: "gray" },
 };
 
 export const btn = {

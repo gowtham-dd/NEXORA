@@ -21,15 +21,102 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, stored: str) -> bool:
+    if "$" not in stored:  # accounts created through Supabase have no local password
+        return False
     salt_hex, digest_hex = stored.split("$", 1)
     digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt_hex), 200_000)
     return hmac.compare_digest(digest.hex(), digest_hex)
 
 
+TOKEN_ISSUER = "nexora"
+TOKEN_AUDIENCE = "nexora-api"
+
+
 def create_token(tenant_id: str) -> str:
+    """Short-lived access token for local (non-Supabase) accounts."""
     s = get_settings()
-    payload = {"sub": tenant_id, "exp": datetime.now(UTC) + timedelta(minutes=s.jwt_expiry_minutes)}
+    now = datetime.now(UTC)
+    payload = {
+        "sub": tenant_id,
+        "typ": "access",
+        "iss": TOKEN_ISSUER,
+        "aud": TOKEN_AUDIENCE,
+        "iat": now,
+        "nbf": now,
+        "exp": now + timedelta(minutes=s.jwt_expiry_minutes),
+    }
     return jwt.encode(payload, s.jwt_secret, algorithm="HS256")
+
+
+def _local_claims(token: str) -> dict | None:
+    """Our own access tokens only: right signature, audience, issuer and type, and not expired."""
+    try:
+        claims = jwt.decode(
+            token,
+            get_settings().jwt_secret,
+            algorithms=["HS256"],
+            audience=TOKEN_AUDIENCE,
+            issuer=TOKEN_ISSUER,
+            options={"require": ["exp", "iat", "sub", "aud", "iss"]},
+            leeway=10,
+        )
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expired, please sign in again") from None
+    except jwt.PyJWTError:
+        return None
+    return claims if claims.get("typ") == "access" else None
+
+
+_jwks_client = None
+
+
+def _supabase_claims(token: str) -> dict | None:
+    """Verify a Supabase access token. Returns its claims, or None if it isn't a valid Supabase token."""
+    global _jwks_client
+    s = get_settings()
+    if not s.supabase_enabled:
+        return None
+    try:
+        alg = jwt.get_unverified_header(token).get("alg", "")
+        if alg == "HS256":
+            if not s.supabase_jwt_secret:
+                return None
+            key = s.supabase_jwt_secret
+        else:
+            if not s.supabase_url:
+                return None
+            if _jwks_client is None:
+                _jwks_client = jwt.PyJWKClient(f"{s.supabase_url.rstrip('/')}/auth/v1/.well-known/jwks.json")
+            key = _jwks_client.get_signing_key_from_jwt(token).key
+        if alg not in ("HS256", "ES256", "RS256"):
+            return None
+        return jwt.decode(token, key, algorithms=[alg], audience="authenticated", options={"require": ["exp", "sub"]}, leeway=10)
+    except jwt.ExpiredSignatureError:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expired, please sign in again") from None
+    except jwt.PyJWTError:
+        return None
+
+
+def _tenant_for_supabase_user(db: Session, claims: dict):
+    """Find the organization for a Supabase user, creating it on first sign-in."""
+    from app.models import Tenant
+
+    email = str(claims.get("email") or "").lower()
+    if not email:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Supabase token has no email")
+    tenant = db.query(Tenant).filter_by(email=email).first()
+    if tenant is None:
+        meta = claims.get("user_metadata") or {}
+        tenant = Tenant(
+            name=str(meta.get("org_name") or email.split("@")[0])[:200],
+            business_type=str(meta.get("business_type") or "")[:100],
+            email=email,
+            password_hash=f"supabase:{claims.get('sub', '')}",
+            credit_limit_usd=get_settings().default_tenant_credit_limit_usd,
+        )
+        db.add(tenant)
+        db.commit()
+    return tenant
 
 
 def current_tenant(
@@ -40,10 +127,15 @@ def current_tenant(
 
     if creds is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Missing bearer token")
-    try:
-        payload = jwt.decode(creds.credentials, get_settings().jwt_secret, algorithms=["HS256"])
-    except jwt.PyJWTError as e:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid token") from e
+    token = creds.credentials
+    if len(token) > 4096:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid token")
+    payload = _local_claims(token)
+    if payload is None:
+        claims = _supabase_claims(token)
+        if claims is None:
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid token")
+        return _tenant_for_supabase_user(db, claims)
     tenant = db.get(Tenant, payload["sub"])
     if tenant is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Unknown tenant")

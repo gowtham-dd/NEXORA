@@ -290,6 +290,7 @@ export default function CreditsPage() {
 
   useEffect(() => {
     const saved = typeof window !== "undefined" ? localStorage.getItem("nexora_token") || "" : "";
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- read the saved token after mount (no localStorage during prerender)
     if (saved) setToken(saved);
   }, []);
 
@@ -316,6 +317,7 @@ export default function CreditsPage() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- data fetch on token change
     if (token) fetchAll(token);
   }, [token, fetchAll]);
 

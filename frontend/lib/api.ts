@@ -2,6 +2,16 @@
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
+/** Seconds until the stored token expires (from its `exp` claim), or null if unknown. */
+export function tokenSecondsLeft(token = getToken()): number | null {
+  try {
+    const payload = JSON.parse(atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof payload.exp === "number" ? payload.exp - Date.now() / 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
 export function getToken(): string {
   return typeof window === "undefined" ? "" : localStorage.getItem("nexora_token") || "";
 }
@@ -25,6 +35,10 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
     body: json !== undefined ? JSON.stringify(json) : rest.body,
   });
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && typeof window !== "undefined" && getToken()) {
+    // token expired or revoked: AuthGuard signs out and sends the user to /login
+    window.dispatchEvent(new Event("nexora-unauthorized"));
+  }
   if (!res.ok) {
     const detail = (data as { detail?: unknown }).detail;
     throw new ApiError(res.status, typeof detail === "string" ? detail : `Request failed (${res.status})`);

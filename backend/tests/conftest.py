@@ -12,7 +12,13 @@ sys.path.insert(0, str(ROOT / "demo_dbs"))
 
 _tmp = Path(tempfile.mkdtemp(prefix="nexora_test_"))
 os.environ["PLATFORM_DATABASE_URL"] = f"sqlite:///{(_tmp / 'platform.db').as_posix()}"
-os.environ["GEMINI_API_KEY"] = ""  # tests use the rule-based paths
+# Tests are hermetic: never reach a real LLM, whatever backend/.env says.
+for _k in ("GEMINI_API_KEY", "GEMINI_API_KEYS", "VERTEX_PROJECT", "VERTEX_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS",
+           "SUPABASE_URL", "SUPABASE_JWT_SECRET"):
+    os.environ[_k] = ""
+os.environ["LLM_BACKEND"] = "gemini"
+os.environ["RATE_LIMIT_ENABLED"] = "false"  # test_security turns it on for its own check
+os.environ["APP_ENV"] = "development"
 os.environ["TWILIO_AUTH_TOKEN"] = ""
 os.environ["DRIFT_CHECK_INTERVAL_SECONDS"] = "0"
 

@@ -4,7 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
-from app.connectors import ConnectorError, detect_db_type, make_connector
+from app.connectors import ConnectorError, detect_db_type, make_connector, scrub
 from app.connectors.scripts import access_script
 from app.core.crypto import encrypt, redact_url
 from app.core.db import SessionLocal, get_db
@@ -32,7 +32,7 @@ def connect(body: ConnectionIn, tenant: Tenant = Depends(current_tenant), db: Se
         db_type = detect_db_type(body.url)
         conn = make_connector(body.url)
     except ConnectorError as e:
-        raise HTTPException(400, str(e)) from e
+        raise HTTPException(400, scrub(str(e), body.url)) from None
     try:
         conn.test_connection()
         steps.append({"check": "Connected", "ok": True})
@@ -49,7 +49,7 @@ def connect(body: ConnectionIn, tenant: Tenant = Depends(current_tenant), db: Se
         objects = report.readable_objects or conn.list_objects()
         steps.append({"check": f"{len(objects)} tables or collections visible", "ok": bool(objects)})
     except ConnectorError as e:
-        return {"accepted": False, "steps": steps, "message": f"Could not connect: {e}"}
+        return {"accepted": False, "steps": steps, "message": f"Could not connect: {scrub(str(e), body.url)}"}
     finally:
         conn.close()
 

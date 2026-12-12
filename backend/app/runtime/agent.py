@@ -36,6 +36,8 @@ def _gemini_reply(db, conn, tenant, bp, s: Session, text: str) -> str:
         system_instruction=build_system_prompt(bp, tenant.name, s.ctx.verified_identity is not None, s.ctx.identity_label, kinds),
         tools=[types.Tool(function_declarations=[types.FunctionDeclaration(**d) for d in declarations(bp, db)])],
         temperature=0.3,
+        # Conversational turns must be fast: no hidden "thinking" step (cuts each reply from ~4-10 s to ~1 s)
+        thinking_config=types.ThinkingConfig(thinking_budget=0),
     )
     for _ in range(MAX_HOPS):
         resp = llm.generate_content(

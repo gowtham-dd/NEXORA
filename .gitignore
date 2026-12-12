@@ -1,0 +1,3 @@
+# Large generated media: keep out of git (hero frames live in frontend/public/hero-frames)
+*.mp4
+*.mov

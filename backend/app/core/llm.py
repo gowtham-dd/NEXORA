@@ -22,7 +22,21 @@ def enabled() -> bool:
 
 def _ensure_adc_env() -> None:
     s = get_settings()
-    if s.google_application_credentials and not os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
+    if s.google_application_credentials_json and not os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
+        # Hosts without secret files (Render env var): accept the key JSON itself, or base64 of it
+        import base64
+        import tempfile
+
+        raw = s.google_application_credentials_json.strip()
+        if not raw.startswith("{"):
+            raw = base64.b64decode(raw).decode()
+        json.loads(raw)  # fail fast on a malformed key
+        fd, path = tempfile.mkstemp(prefix="gcp-", suffix=".json")
+        with os.fdopen(fd, "w") as f:
+            f.write(raw)
+        os.chmod(path, 0o600)
+        os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = path
+    elif s.google_application_credentials and not os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"):
         os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = s.google_application_credentials
 
 
@@ -44,17 +58,29 @@ def _api_key_client(api_key: str):
     return genai.Client(api_key=api_key)
 
 
+_clients_cache: tuple[tuple, list[tuple[str, Any]]] | None = None
+
+
 def _candidate_clients() -> list[tuple[str, Any]]:
-    """Return ordered (backend_label, genai.Client) candidates: primary first, then fallback keys."""
+    """Return ordered (backend_label, genai.Client) candidates: primary first, then fallback keys.
+
+    Building these clients costs ~5 s (credential loading), so they are created once and reused;
+    the cache is rebuilt only if the relevant settings change.
+    """
+    global _clients_cache
     s = get_settings()
+    key = (s.llm_backend, s.vertex_project, s.vertex_location, s.vertex_api_key, tuple(s.fallback_api_keys))
+    if _clients_cache is not None and _clients_cache[0] == key:
+        return _clients_cache[1]
     out: list[tuple[str, Any]] = []
     if s.llm_backend == "vertex" and (s.vertex_project or s.vertex_api_key):
         try:
             out.append(("vertex", _vertex_client()))
         except Exception as e:  # noqa: BLE001
             log.warning("Could not initialize Vertex AI client: %s", e)
-    for idx, key in enumerate(s.fallback_api_keys):
-        out.append((f"gemini_key_{idx + 1}", _api_key_client(key)))
+    for idx, api_key in enumerate(s.fallback_api_keys):
+        out.append((f"gemini_key_{idx + 1}", _api_key_client(api_key)))
+    _clients_cache = (key, out)
     return out
 
 

@@ -6,12 +6,20 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
+    # "production" turns on the startup safety checks in production_problems()
+    app_env: str = "development"
+
     # Platform database. SQLite for local dev; use postgresql+psycopg://... in production.
     platform_database_url: str = "sqlite:///./nexora_platform.db"
 
     # Security
     jwt_secret: str = "dev-only-secret-change-me-in-production-0000"
-    jwt_expiry_minutes: int = 60 * 24
+    jwt_expiry_minutes: int = 8 * 60  # local-account sessions; Supabase sessions refresh themselves
+    enable_docs: bool = True  # /docs and /openapi.json; forced off when APP_ENV=production unless set true explicitly
+    # Supabase Auth (optional). When SUPABASE_URL is set, the API also accepts Supabase access tokens.
+    # New projects sign with asymmetric keys (verified via JWKS); legacy projects use SUPABASE_JWT_SECRET (HS256).
+    supabase_url: str = ""
+    supabase_jwt_secret: str = ""
     fernet_key: str = ""  # generate: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 
     # LLM Backend: vertex (primary billed project) or gemini (API key)
@@ -25,7 +33,7 @@ class Settings(BaseSettings):
     gemini_api_key: str = ""
     gemini_api_keys: str = ""  # comma-separated fallback keys rotated on quota/error
     gemini_model: str = "gemini-2.5-flash"
-    gemini_live_model: str = "gemini-live-2.5-flash-preview"
+    gemini_live_model: str = "gemini-live-2.5-flash"  # verified on Vertex AI (Live API)
     gemini_voice: str = "Puck"
     llm_min_interval_s: float = 0.0
 
@@ -47,12 +55,49 @@ class Settings(BaseSettings):
     google_redirect_uri: str = ""  # default: {public_base_url}/google/oauth/callback
     frontend_base_url: str = "http://localhost:3000"
 
+    # Numbers /twilio/test-call may ring (comma-separated E.164). Empty = only TWILIO_DEFAULT_TO_NUMBER.
+    test_call_allowed_numbers: str = ""
+    # Base64/JSON of a Google service-account key, for hosts without files (Render). Written to a temp file at startup.
+    google_application_credentials_json: str = ""
+
+    rate_limit_enabled: bool = True
+
     # Behaviour
     cors_origins: str = "http://localhost:3000"
     query_timeout_seconds: int = 3
     drift_check_interval_seconds: int = 900
     # Allows connecting to unauthenticated local databases (no read-only user). Never enable in production.
     allow_unsafe_demo: bool = False
+
+    def production_problems(self) -> list[str]:
+        """Settings that must never reach a public deployment."""
+        out = []
+        if len(self.jwt_secret) < 32 or any(w in self.jwt_secret.lower() for w in ("dev-only", "replace", "change-me", "secret")):
+            out.append("JWT_SECRET must be a random string of 32+ characters")
+        if not self.fernet_key:
+            out.append("FERNET_KEY must be set (connection strings are encrypted with it)")
+        if self.allow_unsafe_demo:
+            out.append("ALLOW_UNSAFE_DEMO must be false")
+        if self.platform_database_url.startswith("sqlite"):
+            out.append("PLATFORM_DATABASE_URL should be Postgres (e.g. Supabase) in production")
+        if "*" in self.cors_origins or "localhost" in self.cors_origins:
+            out.append("CORS_ORIGINS must list only your real frontend URL(s)")
+        if not self.public_base_url.startswith("https://"):
+            out.append("PUBLIC_BASE_URL must be the public https:// URL of this API")
+        return out
+
+    @property
+    def is_production(self) -> bool:
+        return self.app_env.lower() == "production"
+
+    @property
+    def allowed_test_numbers(self) -> set[str]:
+        nums = {n.strip() for n in self.test_call_allowed_numbers.split(",") if n.strip()}
+        return nums or ({self.twilio_default_to_number} if self.twilio_default_to_number else set())
+
+    @property
+    def supabase_enabled(self) -> bool:
+        return bool(self.supabase_url or self.supabase_jwt_secret)
 
     @property
     def gemini_enabled(self) -> bool:

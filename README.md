@@ -107,6 +107,10 @@ Read-only demo connection URLs created by the seed scripts:
 
 ---
 
+## Login, phone calls and deployment
+
+See **[docs/SETUP.md](docs/SETUP.md)**: Supabase login, the live Twilio call test (`backend/scripts/demo_call.py`), Dockerfiles and production settings.
+
 ## Running Tests
 
 ```powershell

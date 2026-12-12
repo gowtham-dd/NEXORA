@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import {
   LayoutGrid,
   PlugZap,
@@ -11,19 +12,18 @@ import {
   PhoneCall,
   ShieldCheck,
   Gauge,
-  ChevronsUpDown,
-  CheckCircle2,
   SlidersHorizontal,
 } from "lucide-react";
 import { Logo } from "@/components/Logo";
-import { tenant } from "@/lib/data";
+import { api } from "@/lib/api";
+import { useMe } from "./AuthGuard";
 
 const nav = [
   { href: "/app", label: "Overview", icon: LayoutGrid },
   { section: "Setup" },
   { href: "/app/connect", label: "Connect database", icon: PlugZap, step: 1 },
   { href: "/app/discovery", label: "Discovery", icon: ScanSearch, step: 2 },
-  { href: "/app/tools", label: "Tools", icon: Wrench, step: 3, count: 2 },
+  { href: "/app/tools", label: "Tools", icon: Wrench, step: 3 },
   { href: "/app/agent", label: "Voice agent", icon: Bot, step: 4 },
   { href: "/app/settings", label: "Access & settings", icon: SlidersHorizontal },
   { section: "Operate" },
@@ -32,24 +32,31 @@ const nav = [
   { href: "/app/security", label: "Security & audit", icon: ShieldCheck },
 ] as const;
 
+type Num = { number: string; active: boolean };
+
 export function Sidebar() {
   const path = usePathname();
+  const { me } = useMe();
+  const [numbers, setNumbers] = useState<Num[] | null>(null);
+  useEffect(() => {
+    api<Num[]>("/numbers").then(setNumbers).catch(() => setNumbers([]));
+  }, []);
+  const live = numbers?.find((n) => n.active);
   return (
     <aside className="sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-white lg:flex">
       <div className="flex h-16 items-center px-5">
         <Logo href="/" />
       </div>
 
-      <button className="mx-3 mb-4 flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 text-left transition hover:bg-slate-50">
-        <span className="grid h-8 w-8 place-items-center rounded-lg bg-violet-100 text-sm font-semibold text-violet-700">S</span>
-        <span className="flex-1">
-          <span className="block text-sm font-semibold">{tenant.name}</span>
-          <span className="block text-[11px] text-ink-500">
-            {tenant.type} · {tenant.db}
-          </span>
+      <div className="mx-3 mb-4 flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5">
+        <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-50 text-sm font-semibold uppercase text-brand-700">
+          {(me?.name || "?").slice(0, 1)}
         </span>
-        <ChevronsUpDown className="h-4 w-4 text-ink-500" />
-      </button>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-semibold">{me?.name ?? "Your workspace"}</span>
+          <span className="block truncate text-[11px] capitalize text-ink-500">{me?.business_type || "Business"}</span>
+        </span>
+      </div>
 
       <nav className="flex-1 space-y-0.5 overflow-y-auto px-3">
         {nav.map((item, i) => {
@@ -72,25 +79,34 @@ export function Sidebar() {
             >
               <Icon className={`h-[18px] w-[18px] ${active ? "text-brand-600" : "text-ink-500 group-hover:text-ink-700"}`} />
               <span className="flex-1">{item.label}</span>
-              {"count" in item && (
-                <span className="rounded-full bg-brand-600 px-1.5 text-[10px] font-semibold text-white">{item.count}</span>
-              )}
-              {"step" in item && !("count" in item) && <CheckCircle2 className="h-4 w-4 text-emerald-500" />}
+              {"step" in item && <span className="font-mono text-[10px] text-ink-500">{item.step}</span>}
             </Link>
           );
         })}
       </nav>
 
-      <div className="m-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
-        <div className="flex items-center gap-2">
-          <span className="relative flex h-2.5 w-2.5">
-            <span className="pulse-ring absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
-            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
-          </span>
-          <span className="text-sm font-semibold text-emerald-800">Agent is live</span>
+      {me?.paused ? (
+        <div className="m-3 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+          <p className="text-sm font-semibold text-amber-800">Agent paused</p>
+          <p className="mt-1 text-xs text-amber-700">Resume it from Security &amp; audit.</p>
         </div>
-        <p className="mt-1 font-mono text-xs text-emerald-700">{tenant.number}</p>
-      </div>
+      ) : live ? (
+        <div className="m-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+          <div className="flex items-center gap-2">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="pulse-ring absolute inline-flex h-full w-full rounded-full bg-emerald-400" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+            </span>
+            <span className="text-sm font-semibold text-emerald-800">Phone line active</span>
+          </div>
+          <p className="mt-1 font-mono text-xs text-emerald-700">{live.number}</p>
+        </div>
+      ) : (
+        <Link href="/app/agent" className="m-3 block rounded-2xl border border-dashed border-slate-300 p-4 hover:border-ink-900">
+          <p className="text-sm font-semibold">No phone number yet</p>
+          <p className="mt-1 text-xs text-ink-500">Publish your agent and attach a number.</p>
+        </Link>
+      )}
     </aside>
   );
 }

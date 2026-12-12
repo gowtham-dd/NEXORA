@@ -138,14 +138,17 @@ const SAMPLE_AGENT: AgentCfg = {
   languages: ["en-IN", "hi-IN"],
   escalation_number: "+91 80 4718 2200",
 };
+const SAMPLE_MINUTES_AGO = [4, 38, 180];
 const SAMPLE_RECORDS: Rec[] = [
-  { id: "rec_a91f20", kind: "callback", summary: "Call back about a refund for ORD1188 after 6 pm", customer_name: "Priya", destination: "sheets", delivered: true, error: "", created_at: new Date(Date.now() - 4 * 60e3).toISOString() },
-  { id: "rec_7c11e4", kind: "order", summary: "Add a second charger to ORD1204 before it ships", customer_name: "Arjun", destination: "sheets", delivered: true, error: "", created_at: new Date(Date.now() - 38 * 60e3).toISOString() },
-  { id: "rec_1d02bb", kind: "complaint", summary: "Delivered box was damaged, wants replacement", customer_name: "Meera", destination: "sheets", delivered: true, error: "", created_at: new Date(Date.now() - 3 * 3600e3).toISOString() },
+  { id: "rec_a91f20", kind: "callback", summary: "Call back about a refund for ORD1188 after 6 pm", customer_name: "Priya", destination: "sheets", delivered: true, error: "", created_at: "" },
+  { id: "rec_7c11e4", kind: "order", summary: "Add a second charger to ORD1204 before it ships", customer_name: "Arjun", destination: "sheets", delivered: true, error: "", created_at: "" },
+  { id: "rec_1d02bb", kind: "complaint", summary: "Delivered box was damaged, wants replacement", customer_name: "Meera", destination: "sheets", delivered: true, error: "", created_at: "" },
 ];
 
-function ago(iso: string) {
-  const s = Math.max(1, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+function ago(iso: string, now: number, sampleIdx = -1) {
+  if (!now) return "";
+  if (!iso) iso = new Date(now - (SAMPLE_MINUTES_AGO[sampleIdx] ?? 0) * 60e3).toISOString();
+  const s = Math.max(1, Math.round((now - new Date(iso).getTime()) / 1000));
   if (s < 60) return `${s}s ago`;
   if (s < 3600) return `${Math.round(s / 60)}m ago`;
   if (s < 86400) return `${Math.round(s / 3600)}h ago`;
@@ -177,6 +180,17 @@ export default function SettingsPage() {
   const [write, setWrite] = useState<WriteCfg | null>(SAMPLE_WRITE);
   const [agent, setAgent] = useState<AgentCfg | null>(SAMPLE_AGENT);
   const [records, setRecords] = useState<Rec[]>(SAMPLE_RECORDS);
+  // wall-clock time is read after mount only, so prerendering stays deterministic
+  const [now, setNow] = useState(0);
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const id = window.setTimeout(tick, 0);
+    const iv = window.setInterval(tick, 30_000);
+    return () => {
+      window.clearTimeout(id);
+      window.clearInterval(iv);
+    };
+  }, []);
 
   const [dbUrl, setDbUrl] = useState("");
   const [dbTable, setDbTable] = useState("");
@@ -858,7 +872,7 @@ export default function SettingsPage() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm">{r.summary}</p>
                   <p className="text-[11px] text-ink-500" suppressHydrationWarning>
-                    {r.customer_name || "Unknown caller"} · {ago(r.created_at)}
+                    {r.customer_name || "Unknown caller"} · {ago(r.created_at, now, SAMPLE_RECORDS.indexOf(r))}
                   </p>
                 </div>
                 {r.delivered ? (

@@ -1,8 +1,10 @@
 import { Bell, Search, HelpCircle } from "lucide-react";
 import { Sidebar, MobileNav } from "@/components/app/Sidebar";
+import { AuthGuard, UserMenu } from "@/components/app/AuthGuard";
 
 export default function AppLayout({ children }: LayoutProps<"/app">) {
   return (
+    <AuthGuard>
     <div className="flex min-h-screen bg-slate-50/70">
       <Sidebar />
       <div className="flex min-w-0 flex-1 flex-col">
@@ -20,16 +22,14 @@ export default function AppLayout({ children }: LayoutProps<"/app">) {
             </button>
             <button className="relative rounded-xl p-2 text-ink-500 hover:bg-slate-100" aria-label="Notifications">
               <Bell className="h-5 w-5" />
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" />
             </button>
-            <div className="ml-2 grid h-9 w-9 place-items-center rounded-full bg-ink-900 text-sm font-semibold text-paper">
-              A
-            </div>
+            <UserMenu />
           </div>
         </header>
         <MobileNav />
         <main className="mx-auto w-full max-w-7xl flex-1 px-6 py-8">{children}</main>
       </div>
     </div>
+    </AuthGuard>
   );
 }

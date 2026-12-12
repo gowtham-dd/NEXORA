@@ -31,6 +31,7 @@ from app.runtime.verification import verify_by_caller_id
 from app.tools.executor import CallContext
 
 log = logging.getLogger(__name__)
+STREAM_START_WINDOW_S = 120
 
 
 async def handle_media_stream(ws: WebSocket) -> None:
@@ -48,7 +49,20 @@ async def handle_media_stream(ws: WebSocket) -> None:
         bp = active_blueprint(db, tenant_id)
         call = db.get(Call, call_id)
         if not (tenant and bp and call) or not llm.enabled():
-            log.warning("Media stream rejected: tenant/blueprint/call missing or GEMINI_API_KEY not set")
+            log.warning("Media stream rejected: tenant/blueprint/call missing or LLM not configured")
+            await ws.close()
+            return
+        # The stream must belong to a phone call Twilio announced on /twilio/voice moments ago, for this tenant,
+        # and may be opened once. Stops replaying old call ids to get free AI voice sessions.
+        started = call.started_at if call.started_at.tzinfo else call.started_at.replace(tzinfo=UTC)
+        if (
+            call.tenant_id != tenant_id
+            or call.channel != "phone"
+            or call.outcome != "in_progress"
+            or call.transcript
+            or (datetime.now(UTC) - started).total_seconds() > STREAM_START_WINDOW_S
+        ):
+            log.warning("Media stream rejected: call %s is not a fresh phone call for this tenant", call_id)
             await ws.close()
             return
         conn = await asyncio.to_thread(connector_for_tenant, db, tenant_id)
