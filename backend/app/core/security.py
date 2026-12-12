@@ -3,6 +3,8 @@ import hmac
 import os
 from datetime import UTC, datetime, timedelta
 
+import logging
+
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
@@ -68,6 +70,7 @@ def _local_claims(token: str) -> dict | None:
 
 
 _jwks_client = None
+log = logging.getLogger("nexora.auth")
 
 
 def _supabase_claims(token: str) -> dict | None:
@@ -75,10 +78,12 @@ def _supabase_claims(token: str) -> dict | None:
     global _jwks_client
     s = get_settings()
     if not s.supabase_enabled:
+        log.warning("Rejected token: not a NEXORA token and Supabase is not configured on the API (SUPABASE_URL)")
         return None
     try:
         alg = jwt.get_unverified_header(token).get("alg", "")
         if alg not in ("HS256", "ES256", "RS256"):
+            log.warning("Rejected token: unexpected signing algorithm %r", alg)
             return None  # never "none" or unexpected algorithms
         if alg == "HS256":
             if not s.supabase_jwt_secret:
@@ -96,11 +101,19 @@ def _supabase_claims(token: str) -> dict | None:
         claims = jwt.decode(token, key, **decode_kwargs)
         # signed-in, non-anonymous users only (anonymous sign-ins have no verified email)
         if claims.get("role") not in (None, "authenticated") or claims.get("is_anonymous"):
+            log.warning("Rejected Supabase token: role=%r anonymous=%r", claims.get("role"), claims.get("is_anonymous"))
             return None
         return claims
     except jwt.ExpiredSignatureError:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session expired, please sign in again") from None
-    except jwt.PyJWTError:
+    except jwt.PyJWTError as e:
+        # reason only, never the token; e.g. wrong issuer (SUPABASE_URL mismatch) or JWKS unreachable
+        try:
+            iss = jwt.decode(token, options={"verify_signature": False}).get("iss")
+        except jwt.PyJWTError:
+            iss = "?"
+        log.warning("Rejected Supabase token: %s: %s (token issuer %r, expected %r)", type(e).__name__, e, iss,
+                    f"{s.supabase_url.rstrip('/')}/auth/v1" if s.supabase_url else None)
         return None
 
 

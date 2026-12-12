@@ -38,7 +38,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) {
         await signOut();
-        router.replace(`/login?expired=1&next=${encodeURIComponent(path)}`);
+        router.replace(`/login?expired=1&reason=${encodeURIComponent(e.message.slice(0, 120))}&next=${encodeURIComponent(path)}`);
       } else {
         // backend unreachable: still show who is signed in (from the Supabase session), pages show their own errors
         const u = await sessionUser();
