@@ -58,9 +58,22 @@ app = FastAPI(
 # Starlette runs the last-added middleware first: CORS outermost so even 429s carry CORS headers
 app.add_middleware(RateLimit)
 app.add_middleware(SecurityHeaders)
+class LoggingCORSMiddleware(CORSMiddleware):
+    """Same as Starlette's, but says in the log WHICH website was refused (otherwise CORS failures are invisible)."""
+
+    def preflight_response(self, request_headers):
+        response = super().preflight_response(request_headers)
+        if response.status_code == 400:
+            logging.getLogger("nexora.cors").warning(
+                "Refused cross-origin request from %r: add it to CORS_ORIGINS", request_headers.get("origin")
+            )
+        return response
+
+
 app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[o.strip() for o in get_settings().cors_origins.split(",") if o.strip()],
+    LoggingCORSMiddleware,
+    allow_origins=[o.strip().rstrip("/") for o in get_settings().cors_origins.split(",") if o.strip()],
+    allow_origin_regex=get_settings().cors_origin_regex or None,
     allow_credentials=False,  # auth is a bearer header, never cookies
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],

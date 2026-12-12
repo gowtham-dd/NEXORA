@@ -67,6 +67,9 @@ class Settings(BaseSettings):
 
     # Behaviour
     cors_origins: str = "http://localhost:3000"
+    # Optional regex for extra allowed origins, e.g. every Vercel URL of ONE project:
+    # ^https://nexora-[a-z0-9-]+-<your-vercel-team>\.vercel\.app$
+    cors_origin_regex: str = ""
     query_timeout_seconds: int = 3
     drift_check_interval_seconds: int = 900
     # Allows connecting to unauthenticated local databases (no read-only user). Never enable in production.
